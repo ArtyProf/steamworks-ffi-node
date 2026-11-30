@@ -2,7 +2,6 @@ import SteamworksSDK from './steam';
 
 // Export logger for advanced usage and custom integrations
 export { SteamLogger } from './internal/SteamLogger';
-export type { SteamLogSink, SteamLogLevel } from './internal/SteamLogger';
 
 // Export manager classes for advanced usage
 export { SteamAchievementManager } from './internal/SteamAchievementManager';

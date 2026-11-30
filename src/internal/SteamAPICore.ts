@@ -1,7 +1,7 @@
 import * as path from 'path';
-import { SteamInitOptions, SteamStatus } from '../types';
+import { SteamInitOptions, SteamLogSink, SteamStatus } from '../types';
 import { SteamLibraryLoader } from './SteamLibraryLoader';
-import { SteamLogger, SteamLogSink } from './SteamLogger';
+import { SteamLogger } from './SteamLogger';
 
 /**
  * SteamAPICore

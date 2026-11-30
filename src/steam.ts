@@ -1,11 +1,11 @@
 import * as koffi from 'koffi';
 import {
   SteamInitOptions,
-  SteamStatus
+  SteamStatus,
+  SteamLogSink
 } from './types';
 import { SteamLibraryLoader } from './internal/SteamLibraryLoader';
 import { SteamAPICore } from './internal/SteamAPICore';
-import type { SteamLogSink } from './internal/SteamLogger';
 import { SteamAchievementManager } from './internal/SteamAchievementManager';
 import { SteamStatsManager } from './internal/SteamStatsManager';
 import { SteamLeaderboardManager } from './internal/SteamLeaderboardManager';

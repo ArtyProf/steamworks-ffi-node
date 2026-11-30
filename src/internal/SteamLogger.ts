@@ -26,22 +26,7 @@
  * ```
  */
 
-/** Log levels used by the library */
-export type SteamLogLevel = 'debug' | 'info' | 'warn' | 'error';
-
-/**
- * Destination for the library's log output.
- *
- * Any object shaped like `console` works: `console` itself, pino, winston,
- * electron-log, log4js, or a hand-written object. Arguments are passed through
- * unformatted, exactly as the library would pass them to `console`.
- */
-export interface SteamLogSink {
-  debug(...args: unknown[]): void;
-  info(...args: unknown[]): void;
-  warn(...args: unknown[]): void;
-  error(...args: unknown[]): void;
-}
+import { SteamLogLevel, SteamLogSink } from '../types';
 
 // Debug uses console.log (not console.debug) to keep the library's historical output.
 const consoleSink: SteamLogSink = {
