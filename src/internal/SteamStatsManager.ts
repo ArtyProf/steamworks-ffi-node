@@ -114,7 +114,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'int32');
-        console.log(`[Steamworks] Got stat "${statName}": ${value}`);
+        SteamLogger.debug(`[Steamworks] Got stat "${statName}": ${value}`);
         return {
           name: statName,
           value,
@@ -173,7 +173,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'float');
-        console.log(`[Steamworks] Got stat "${statName}": ${value}`);
+        SteamLogger.debug(`[Steamworks] Got stat "${statName}": ${value}`);
         return {
           name: statName,
           value,
@@ -239,7 +239,7 @@ export class SteamStatsManager {
         // Store the stats to Steam servers
         const stored = this.libraryLoader.SteamAPI_ISteamUserStats_StoreStats(userStatsInterface);
         if (stored) {
-          console.log(`[Steamworks] Set stat "${statName}" to ${value}`);
+          SteamLogger.debug(`[Steamworks] Set stat "${statName}" to ${value}`);
           // Process callbacks
           this.libraryLoader.SteamAPI_RunCallbacks();
           return true;
@@ -305,7 +305,7 @@ export class SteamStatsManager {
         // Store the stats to Steam servers
         const stored = this.libraryLoader.SteamAPI_ISteamUserStats_StoreStats(userStatsInterface);
         if (stored) {
-          console.log(`[Steamworks] Set stat "${statName}" to ${value}`);
+          SteamLogger.debug(`[Steamworks] Set stat "${statName}" to ${value}`);
           // Process callbacks
           this.libraryLoader.SteamAPI_RunCallbacks();
           return true;
@@ -374,7 +374,7 @@ export class SteamStatsManager {
         // Store the stats to Steam servers
         const stored = this.libraryLoader.SteamAPI_ISteamUserStats_StoreStats(userStatsInterface);
         if (stored) {
-          console.log(`[Steamworks] Updated avg rate stat "${statName}": ${countThisSession} over ${sessionLength}s`);
+          SteamLogger.debug(`[Steamworks] Updated avg rate stat "${statName}": ${countThisSession} over ${sessionLength}s`);
           // Process callbacks
           this.libraryLoader.SteamAPI_RunCallbacks();
           return true;
@@ -447,7 +447,7 @@ export class SteamStatsManager {
       );
 
       if (callHandle !== BigInt(0)) {
-        console.log(`[Steamworks] Requested stats for user: ${steamId}`);
+        SteamLogger.debug(`[Steamworks] Requested stats for user: ${steamId}`);
         return true;
       } else {
         SteamLogger.warn(`[Steamworks] Failed to request user stats: ${steamId}`);
@@ -513,7 +513,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'int32');
-        console.log(`[Steamworks] Got user stat "${statName}" for ${steamId}: ${value}`);
+        SteamLogger.debug(`[Steamworks] Got user stat "${statName}" for ${steamId}: ${value}`);
         return {
           steamId: typeof steamId === 'string' ? steamId : steamId.toString(),
           name: statName,
@@ -582,7 +582,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'float');
-        console.log(`[Steamworks] Got user stat "${statName}" for ${steamId}: ${value}`);
+        SteamLogger.debug(`[Steamworks] Got user stat "${statName}" for ${steamId}: ${value}`);
         return {
           steamId: typeof steamId === 'string' ? steamId : steamId.toString(),
           name: statName,
@@ -654,7 +654,7 @@ export class SteamStatsManager {
       );
 
       if (callHandle !== BigInt(0)) {
-        console.log(`[Steamworks] Requested global stats with ${days} days of history`);
+        SteamLogger.debug(`[Steamworks] Requested global stats with ${days} days of history`);
         return true;
       } else {
         SteamLogger.warn(`[Steamworks] Failed to request global stats`);
@@ -715,7 +715,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'int64');
-        console.log(`[Steamworks] Got global stat "${statName}": ${value}`);
+        SteamLogger.debug(`[Steamworks] Got global stat "${statName}": ${value}`);
         return {
           name: statName,
           value: Number(value),
@@ -781,7 +781,7 @@ export class SteamStatsManager {
 
       if (success) {
         const value = koffi.decode(valueOut, 'double');
-        console.log(`[Steamworks] Got global stat "${statName}": ${value}`);
+        SteamLogger.debug(`[Steamworks] Got global stat "${statName}": ${value}`);
         return {
           name: statName,
           value,
@@ -859,7 +859,7 @@ export class SteamStatsManager {
         for (let i = 0; i < elementsReturned; i++) {
           history.push(Number(koffi.decode(historyOut, 'int64', i)));  // Convert BigInt to number
         }
-        console.log(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
+        SteamLogger.debug(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
         return {
           name: statName,
           history,
@@ -939,7 +939,7 @@ export class SteamStatsManager {
         for (let i = 0; i < elementsReturned; i++) {
           history.push(koffi.decode(historyOut, 'double', i));
         }
-        console.log(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
+        SteamLogger.debug(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
         return {
           name: statName,
           history,
@@ -1011,7 +1011,7 @@ export class SteamStatsManager {
         return null;
       }
 
-      console.log(`[Steamworks] Requesting number of current players...`);
+      SteamLogger.debug(`[Steamworks] Requesting number of current players...`);
 
       // Poll for the callback result
       const result = await this.callbackPoller.poll<NumberOfCurrentPlayersType>(
@@ -1030,7 +1030,7 @@ export class SteamStatsManager {
         return null;
       }
 
-      console.log(`[Steamworks] Current players: ${result.m_cPlayers}`);
+      SteamLogger.debug(`[Steamworks] Current players: ${result.m_cPlayers}`);
       return result.m_cPlayers;
       
     } catch (error: any) {

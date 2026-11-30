@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Custom logger support** (`steam.setLogger(logger)` / `SteamLogger.setLogger(logger)`): the library's log output can now go to any console-like logger (pino, winston, electron-log, log4js, or a small adapter) instead of the console, so hosts can put it in their own log files. Anything with `debug`, `info`, `warn` and `error` methods works, and arguments pass through unformatted. `setLogger(null)` restores console output, and `SteamLogger.getLogger()` returns the logger in use. Debug messages still follow `setDebug()`. If the logger throws, that message goes to the console instead, so a broken logger can't break a Steam call. New exported types: `SteamLogSink`, `SteamLogLevel`.
+- **`npm run test:logger:js` / `:ts`**: checks logger routing, debug gating, console restore and throwing-logger fallback. No Steam client needed.
+
+### Fixed
+- **50 log calls bypassed `SteamLogger`** in `SteamStatsManager`, `SteamLeaderboardManager`, `SteamAchievementManager`, `SteamWorkshopManager`, `SteamFriendsManager` and `SteamCallbackPoller`. They predate the `SteamLogger` refactor and still called `console` directly, so they couldn't be redirected and printed even with debug mode off. They now go through `SteamLogger`: progress messages (e.g. `Got stat "x": 5`, `Uploading score: ...`) are debug-level, matching the conversions already made in that refactor (e.g. "Attempting to unlock achievement"), and the callback poller's warnings and errors keep their level. **Progress messages now print only when `setDebug(true)` is on.**
+- `[Steamworks] Debug mode enabled` now goes through the logger instead of straight to `console.log`.
+
 ## [0.11.3] - 2026-09-24
 
 ### Fixed

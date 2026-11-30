@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { SteamInitOptions, SteamStatus } from '../types';
 import { SteamLibraryLoader } from './SteamLibraryLoader';
-import { SteamLogger } from './SteamLogger';
+import { SteamLogger, SteamLogSink } from './SteamLogger';
 
 /**
  * SteamAPICore
@@ -99,6 +99,16 @@ export class SteamAPICore {
    */
   setDebug(enabled: boolean): void {
     SteamLogger.setDebug(enabled);
+  }
+
+  /**
+   * Send all library log output to a custom logger
+   *
+   * @param logger - A console-like logger, or `null` to restore console output
+   * @see SteamLogger.setLogger
+   */
+  setLogger(logger: SteamLogSink | null): void {
+    SteamLogger.setLogger(logger);
   }
 
   /**

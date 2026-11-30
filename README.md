@@ -47,6 +47,7 @@ A TypeScript/JavaScript wrapper for the Steamworks SDK using Koffi FFI, designed
   - ✅ Ensure app launches through Steam
   - ✅ **Debug Mode** - Toggle detailed logging for troubleshooting **across all managers**
   - ✅ **Centralized Logger** - `SteamLogger` utility for consistent logging across all modules
+  - ✅ **Custom Logger** - Route all library output to your own logger (pino, winston, electron-log, ...) with `setLogger()`
 - **Complete Achievement API**: 100% coverage of Steam Achievement functionality (20/20 functions)
   - ✅ Core operations (get, unlock, clear, check status)
   - ✅ Visual features (icons, progress notifications)
@@ -250,6 +251,23 @@ npm install steamworks-ffi-node
    
    > **Note:** Debug mode is useful for troubleshooting SDK path issues and initialization problems.
    > Errors and warnings always display regardless of debug mode setting.
+
+   **Custom Logger (Optional):**
+   ```typescript
+   const steam = SteamworksSDK.getInstance();
+
+   // Send the library's log output to your own logger instead of the console.
+   // Anything with debug/info/warn/error methods works: pino, winston, electron-log, ...
+   steam.setLogger(myLogger);
+
+   // Optional: pass debug messages through too, and let your logger's level filter them
+   steam.setDebug(true);
+
+   steam.init({ appId: 480 });
+   ```
+
+   > **Note:** Debug messages reach your logger only while debug mode is on. See
+   > [`setLogger()`](docs/STEAM_API_CORE.md#setloggerlogger-steamlogsink--null-void) for details.
 
    **Optional: Create `steam_appid.txt` manually** (if needed for other tools):
    ```bash
