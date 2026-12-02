@@ -22,9 +22,11 @@ if (app.isPackaged) {
   Module._initPaths();
 }
 
-const steamworksModule = require(path.join(sdkBase, 'dist', 'index.js'));
-const { SteamLogger } = steamworksModule;
-const SteamworksSDK = steamworksModule.default;
+// Named import, not `.default` — works under both CommonJS and real ESM.
+// See docs/STEAM_OVERLAY_INTEGRATION.md for why the default export is
+// CommonJS-only (this file is CJS, so `.default` would also work here, but
+// the named form is what we recommend consumers use everywhere).
+const { SteamLogger, SteamworksSDK } = require(path.join(sdkBase, 'dist', 'index.js'));
 
 const steam = SteamworksSDK.getInstance();
 let mainWindow = null;

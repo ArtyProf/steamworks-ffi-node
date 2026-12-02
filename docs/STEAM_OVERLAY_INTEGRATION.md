@@ -55,7 +55,7 @@ npm run build:native
 
 ```typescript
 import { app, BrowserWindow } from "electron";
-import SteamworksSDK from "steamworks-ffi-node";
+import { SteamworksSDK } from "steamworks-ffi-node";
 
 const steam = SteamworksSDK.getInstance();
 
@@ -78,18 +78,23 @@ app.whenReady().then(() => {
     },
   });
 
-  // Add Steam overlay - ONE LINE!
-  if (steam.isOverlayAvailable()) {
-    steam.addElectronSteamOverlay(win);
-  }
-
   win.loadFile("index.html");
+
+  // Add Steam overlay - ONE LINE! Wait for the page to finish loading first,
+  // so the overlay isn't attached to a window that isn't rendering yet.
+  win.webContents.once("did-finish-load", () => {
+    if (steam.isOverlayAvailable()) {
+      steam.addElectronSteamOverlay(win);
+    }
+  });
 });
 
 app.on("before-quit", () => {
   steam.shutdown();
 });
 ```
+
+> **Import style matters here.** Use the named import (`import { SteamworksSDK } from "steamworks-ffi-node"`), not `import SteamworksSDK from "steamworks-ffi-node"`. The default import only works when your code runs as CommonJS (a plain `require()`, or TypeScript/a bundler compiling to CommonJS). If your project runs as real ESM (`"type": "module"` in your `package.json`, or a bundler configured to output ESM for the main process), the default import resolves to the whole module's export object instead of the class, because this package's native addon (`koffi`) can never be fully bundled — it always stays an external `require`/`import` at runtime, which bypasses the interop helpers that would normally make a default import work. The named import works correctly everywhere.
 
 ## API Reference
 
@@ -253,7 +258,7 @@ npx steamworks-fetch-universal-koffi
 
 ```typescript
 import { app, BrowserWindow } from "electron";
-import SteamworksSDK from "steamworks-ffi-node";
+import { SteamworksSDK } from "steamworks-ffi-node";
 
 const steam = SteamworksSDK.getInstance();
 let mainWindow: BrowserWindow | null = null;
