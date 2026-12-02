@@ -1,7 +1,8 @@
 import * as koffi from 'koffi';
-import { SteamLibraryLoader, CCallbackBase, FnCallbackRunPtr, FnCallbackRunResultPtr, FnGetCallbackSizeBytesPtr } from './SteamLibraryLoader';
+import { SteamLibraryLoader } from './SteamLibraryLoader';
 import { SteamAPICore } from './SteamAPICore';
 import { SteamCallbackPoller } from './SteamCallbackPoller';
+import { SteamPushCallback, notifyHandlers } from './SteamPushCallback';
 import { SteamLogger } from './SteamLogger';
 import {
   K_I_GET_TICKET_FOR_WEB_API_RESPONSE,
@@ -49,12 +50,27 @@ const GetAuthSessionTicketResponse_t = koffi.struct('GetAuthSessionTicketRespons
   m_eResult: 'int32',
 });
 
-const GetTicketForWebApiResponse_t = koffi.struct('GetTicketForWebApiResponse_t', {
-  m_hAuthTicket: 'uint32',
-  m_eResult: 'int32',
-  m_cubTicket: 'int32',
-  m_rgubTicket: koffi.array('uint8', 2560),
-});
+/**
+ * sizeof(GetTicketForWebApiResponse_t): uint32 + int32 + int32 + uint8[2560].
+ * Every field is naturally 4-byte-aligned, so this layout is identical under
+ * both pack(4) and pack(8) -- no platform branching needed.
+ */
+export const GET_TICKET_FOR_WEB_API_RESPONSE_SIZE = 2572;
+
+/** Decode GetTicketForWebApiResponse_t from Steam's raw bytes */
+export function parseGetTicketForWebApiResponse(buffer: Buffer): GetTicketForWebApiResponseType {
+  if (buffer.length < GET_TICKET_FOR_WEB_API_RESPONSE_SIZE) {
+    throw new RangeError(
+      `GetTicketForWebApiResponse_t needs ${GET_TICKET_FOR_WEB_API_RESPONSE_SIZE} bytes, got ${buffer.length}`,
+    );
+  }
+  return {
+    m_hAuthTicket: buffer.readUInt32LE(0),
+    m_eResult: buffer.readInt32LE(4),
+    m_cubTicket: buffer.readInt32LE(8),
+    m_rgubTicket: buffer.subarray(12, 12 + 2560),
+  };
+}
 
 const EncryptedAppTicketResponse_t = koffi.struct('EncryptedAppTicketResponse_t', {
   m_eResult: 'int32',
@@ -208,95 +224,38 @@ export class SteamUserManager {
     ticketSize: number;
   }> = new Map();
 
-  // Registered callback for GetTicketForWebApiResponse
-  private webApiTicketCallback: any = null;
-  private webApiCallbackObject: any = null;
-  private webApiCallbackRegistered: boolean = false;
-  private webApiVTable: any = null; // Keep vtable alive
-  private webApiCallbackFunctions: any[] = []; // Keep registered functions alive
+  // Registered push callback for GetTicketForWebApiResponse_t
+  private readonly webApiTicketCallback: SteamPushCallback;
 
-  private microTxnCallbackObject: any = null;
-  private microTxnCallbackRegistered: boolean = false;
-  private microTxnVTable: any = null; // Keep vtable alive
-  private microTxnCallbackFunctions: any[] = []; // Keep registered functions alive
   private microTxnHandlers: MicroTxnAuthorizationResponseHandler[] = [];
+  // Registered push callback for MicroTxnAuthorizationResponse_t
+  private readonly microTxnCallback: SteamPushCallback;
 
   constructor(libraryLoader: SteamLibraryLoader, apiCore: SteamAPICore) {
     this.libraryLoader = libraryLoader;
     this.apiCore = apiCore;
     this.callbackPoller = new SteamCallbackPoller(libraryLoader, apiCore);
+    this.webApiTicketCallback = new SteamPushCallback(
+      libraryLoader,
+      apiCore,
+      'GetTicketForWebApiResponse',
+      K_I_GET_TICKET_FOR_WEB_API_RESPONSE,
+      GET_TICKET_FOR_WEB_API_RESPONSE_SIZE,
+      (data) => this.handleWebApiTicketResponse(parseGetTicketForWebApiResponse(data)),
+    );
+    this.microTxnCallback = new SteamPushCallback(
+      libraryLoader,
+      apiCore,
+      'MicroTxnAuthorizationResponse',
+      K_I_MICRO_TXN_AUTHORIZATION_RESPONSE,
+      SteamUserManager.MICRO_TXN_SIZE_BYTES,
+      (data) => this.handleMicroTxnAuthorizationResponse(parseMicroTxnAuthorizationResponse(data)),
+    );
   }
 
   // ========================================
   // Helper Functions
   // ========================================
-
-  /**
-   * Register a callback handler for GetTicketForWebApiResponse_t
-   * This allows us to receive ticket data from GetAuthTicketForWebApi
-   */
-  private registerWebApiTicketCallback(): void {
-    if (this.webApiCallbackRegistered) return;
-
-    try {
-      // Create the callback Run(void* pvParam) function
-      // This is used on macOS/Linux
-      const runCallback = (selfPtr: any, pvParam: any) => {
-        try {
-          const response = koffi.decode(pvParam, GetTicketForWebApiResponse_t);
-          this.handleWebApiTicketResponse(response);
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in Web API ticket callback:', error);
-        }
-      };
-
-      // Create Run(void* pvParam, bool bIOFailure, uint64 hSteamAPICall) function
-      // On Windows, Steam dispatches GetTicketForWebApiResponse_t via this function instead of Run()
-      const runCallbackResult = (selfPtr: any, pvParam: any, bIOFailure: boolean, hSteamAPICall: bigint) => {
-        try {
-          const response = koffi.decode(pvParam, GetTicketForWebApiResponse_t);
-          this.handleWebApiTicketResponse(response);
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in Web API ticket callback (RunResult):', error);
-        }
-      };
-      
-      const getCallbackSizeBytes = (selfPtr: any): number => {
-        return 2572; // sizeof(GetTicketForWebApiResponse_t)
-      };
-
-      // Register all callback functions with Koffi and keep them alive
-      this.webApiTicketCallback = koffi.register(runCallback, FnCallbackRunPtr);
-      const runResultCb = koffi.register(runCallbackResult, FnCallbackRunResultPtr);
-      const getSizeCb = koffi.register(getCallbackSizeBytes, FnGetCallbackSizeBytesPtr);
-      
-      // Store references to prevent garbage collection
-      this.webApiCallbackFunctions = [this.webApiTicketCallback, runResultCb, getSizeCb];
-
-      // Create vtable with all 3 virtual functions and keep it alive
-      this.webApiVTable = koffi.alloc('void*', 3);
-      koffi.encode(this.webApiVTable, koffi.array('void*', 3), this.webApiCallbackFunctions);
-
-      // Create the CCallbackBase structure with proper padding
-      this.webApiCallbackObject = koffi.alloc(CCallbackBase, 1);
-      koffi.encode(this.webApiCallbackObject, CCallbackBase, {
-        vfptr: this.webApiVTable,
-        m_nCallbackFlags: 0,
-        _pad: [0, 0, 0],
-        m_iCallback: K_I_GET_TICKET_FOR_WEB_API_RESPONSE
-      });
-
-      // Register with Steam
-      this.libraryLoader.SteamAPI_RegisterCallback(
-        this.webApiCallbackObject,
-        K_I_GET_TICKET_FOR_WEB_API_RESPONSE
-      );
-
-      this.webApiCallbackRegistered = true;
-    } catch (error) {
-      SteamLogger.error('[Steamworks] Failed to register Web API ticket callback:', error);
-    }
-  }
 
   /**
    * Size of MicroTxnAuthorizationResponse_t as the running platform lays it out.
@@ -317,81 +276,6 @@ export class SteamUserManager {
   private static readonly MICRO_TXN_SIZE_BYTES = microTxnLayout().size;
 
   /**
-   * Register a push-callback handler for MicroTxnAuthorizationResponse_t
-   *
-   * Uses the low-level koffi.register + SteamAPI_RegisterCallback pattern
-   * rather than SteamCallbackPoller, because this is an unprompted callback
-   * and not the result of an API call this process made -- the purchase is
-   * started server-side with the Web API's ISteamMicroTxn/InitTxn, and Steam
-   * pushes the user's answer here.
-   */
-  private registerMicroTxnCallback(): void {
-    if (this.microTxnCallbackRegistered) return;
-
-    try {
-      // Run(void* pvParam) -- used on macOS/Linux
-      const runCallback = (selfPtr: any, pvParam: any) => {
-        try {
-          this.handleMicroTxnAuthorizationResponse(this.parseMicroTxnResponse(pvParam));
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in MicroTxnAuthorizationResponse callback:', error);
-        }
-      };
-
-      // Run(void* pvParam, bool bIOFailure, uint64 hSteamAPICall) -- Steam
-      // dispatches non-call-result callbacks like this one via Run() on
-      // macOS/Linux, but via this RunResult-shaped slot on Windows.
-      const runCallbackResult = (selfPtr: any, pvParam: any, _bIOFailure: boolean, _hSteamAPICall: bigint) => {
-        try {
-          this.handleMicroTxnAuthorizationResponse(this.parseMicroTxnResponse(pvParam));
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in MicroTxnAuthorizationResponse callback (RunResult):', error);
-        }
-      };
-
-      const getCallbackSizeBytes = (_selfPtr: any): number => SteamUserManager.MICRO_TXN_SIZE_BYTES;
-
-      this.microTxnCallbackFunctions = [
-        koffi.register(runCallback, FnCallbackRunPtr),
-        koffi.register(runCallbackResult, FnCallbackRunResultPtr),
-        koffi.register(getCallbackSizeBytes, FnGetCallbackSizeBytesPtr),
-      ];
-
-      this.microTxnVTable = koffi.alloc('void*', 3);
-      koffi.encode(this.microTxnVTable, koffi.array('void*', 3), this.microTxnCallbackFunctions);
-
-      this.microTxnCallbackObject = koffi.alloc(CCallbackBase, 1);
-      koffi.encode(this.microTxnCallbackObject, CCallbackBase, {
-        vfptr: this.microTxnVTable,
-        m_nCallbackFlags: 0,
-        _pad: [0, 0, 0],
-        m_iCallback: K_I_MICRO_TXN_AUTHORIZATION_RESPONSE,
-      });
-
-      this.libraryLoader.SteamAPI_RegisterCallback(
-        this.microTxnCallbackObject,
-        K_I_MICRO_TXN_AUTHORIZATION_RESPONSE
-      );
-
-      this.microTxnCallbackRegistered = true;
-    } catch (error) {
-      SteamLogger.error('[Steamworks] Failed to register MicroTxnAuthorizationResponse callback:', error);
-    }
-  }
-
-  /**
-   * Read MicroTxnAuthorizationResponse_t out of Steam's buffer by hand.
-   *
-   * koffi has no custom pack alignment, and this struct's field offsets differ
-   * between Windows and macOS/Linux -- see MICRO_TXN_SIZE_BYTES. The same
-   * approach is used for the other packed structs in SteamCallbackPoller.
-   */
-  private parseMicroTxnResponse(pvParam: any): MicroTxnAuthorizationResponseType {
-    const raw = koffi.decode(pvParam, koffi.array('uint8', SteamUserManager.MICRO_TXN_SIZE_BYTES));
-    return parseMicroTxnAuthorizationResponse(Buffer.from(raw));
-  }
-
-  /**
    * Handle MicroTxnAuthorizationResponse_t callback from Steam
    */
   private handleMicroTxnAuthorizationResponse(response: MicroTxnAuthorizationResponseType): void {
@@ -403,16 +287,7 @@ export class SteamUserManager {
       orderId: response.m_ulOrderID.toString(),
       authorized: response.m_bAuthorized,
     };
-
-    // A throwing handler must not stop the others, and must not propagate into
-    // Steam's dispatcher: this runs on Steam's callback, not our own stack.
-    for (const handler of [...this.microTxnHandlers]) {
-      try {
-        handler(event);
-      } catch (error) {
-        SteamLogger.error('[Steamworks] Error in MicroTxnAuthorizationResponse handler:', error);
-      }
-    }
+    notifyHandlers('MicroTxnAuthorizationResponse', this.microTxnHandlers, event);
   }
 
   /**
@@ -435,7 +310,7 @@ export class SteamUserManager {
    * - `MicroTxnAuthorizationResponse_t` (k_iSteamUserCallbacks + 52)
    */
   public onMicroTxnAuthorizationResponse(handler: MicroTxnAuthorizationResponseHandler): () => void {
-    this.registerMicroTxnCallback();
+    this.microTxnCallback.register();
     this.microTxnHandlers.push(handler);
     return () => {
       const index = this.microTxnHandlers.indexOf(handler);
@@ -492,39 +367,14 @@ export class SteamUserManager {
    * Cleanup when shutting down
    */
   public cleanup(): void {
-    // Unregister the callback
-    if (this.webApiCallbackObject) {
-      this.libraryLoader.SteamAPI_UnregisterCallback(this.webApiCallbackObject);
-      
-      // Unregister all registered callback functions
-      for (const func of this.webApiCallbackFunctions) {
-        if (func) {
-          koffi.unregister(func);
-        }
-      }
-    }
-
-    if (this.microTxnCallbackObject) {
-      this.libraryLoader.SteamAPI_UnregisterCallback(this.microTxnCallbackObject);
-
-      for (const func of this.microTxnCallbackFunctions) {
-        if (func) {
-          koffi.unregister(func);
-        }
-      }
-    }
+    this.webApiTicketCallback.unregister();
+    this.microTxnCallback.unregister();
+    this.microTxnHandlers = [];
 
     // Cancel all active tickets
     for (const ticket of this.activeTickets.keys()) {
       this.cancelAuthTicket(ticket);
     }
-
-    // NOTE: koffi's internal async broker (created by koffi.register()) is
-    // released via koffi.reset() — but that call must happen as the very
-    // last koffi operation in the whole shutdown sequence, since koffi
-    // documents that using any function/type defined before reset() is
-    // undefined behavior. See SteamworksSDK.shutdown() in steam.ts, which
-    // calls it after apiCore.shutdown() (the last koffi call).
   }
 
   /**
@@ -799,7 +649,7 @@ export class SteamUserManager {
   async getAuthTicketForWebApi(identity?: SteamNetworkingIdentityOptions): Promise<GetAuthTicketForWebApiResult> {
     try {
       // Register callback handler on first use
-      this.registerWebApiTicketCallback();
+      this.webApiTicketCallback.register();
 
       const userInterface = this.apiCore.getUserInterface();
       if (!userInterface) {
