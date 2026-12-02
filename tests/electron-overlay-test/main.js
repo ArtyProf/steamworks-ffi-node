@@ -22,7 +22,9 @@ if (app.isPackaged) {
   Module._initPaths();
 }
 
-const SteamworksSDK = require(path.join(sdkBase, 'dist', 'index.js')).default;
+const steamworksModule = require(path.join(sdkBase, 'dist', 'index.js'));
+const { SteamLogger } = steamworksModule;
+const SteamworksSDK = steamworksModule.default;
 
 const steam = SteamworksSDK.getInstance();
 let mainWindow = null;
@@ -31,9 +33,35 @@ let overlayEnabled = false;
 // App ID 480 = Spacewar (the standard Steam SDK test app)
 const APP_ID = 480;
 
+// ── Custom logger demo ──────────────────────────────────────────────────
+// Routes the library's log output through our own tagged, timestamped
+// format instead of the default console lines, the way an app would plug
+// in pino/winston/electron-log. Must be set before init() to catch early
+// startup logs too.
+const steamLogger = {
+  debug: (...args) => console.log(`[Steamworks:debug ${new Date().toISOString()}]`, ...args),
+  info: (...args) => console.log(`[Steamworks:info  ${new Date().toISOString()}]`, ...args),
+  warn: (...args) => console.warn(`[Steamworks:warn  ${new Date().toISOString()}]`, ...args),
+  error: (...args) => console.error(`[Steamworks:error ${new Date().toISOString()}]`, ...args),
+};
+steam.setLogger(steamLogger);
+steam.setDebug(true); // let the custom logger also receive debug-level output
+SteamLogger.info('[Main] Custom logger attached — library output now goes through steamLogger');
+
+// ── Pause on overlay open/close ─────────────────────────────────────────
+// Subscribing works before init() succeeds: it's deferred, not dropped.
+// Forward every open/close to the renderer so it can pause the particle
+// animation and FPS counter while the player is in the overlay.
+steam.overlay.onGameOverlayActivated((event) => {
+  SteamLogger.debug('[Main] GameOverlayActivated:', event);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('game-overlay-activated', event);
+  }
+});
+
 const steamReady = steam.init({ appId: APP_ID });
 if (!steamReady) {
-  console.warn('[Main] Steam init failed — is Steam running? Continuing without Steam.');
+  SteamLogger.warn('[Main] Steam init failed — is Steam running? Continuing without Steam.');
 }
 
 // Steam callbacks at 1-second intervals (1 Hz is enough)
@@ -77,7 +105,7 @@ app.whenReady().then(() => {
           fps: 60,
         });
 
-        console.log(`[Main] Steam overlay: ${overlayEnabled ? 'enabled ✓' : 'failed ✗'}`);
+        SteamLogger.info(`[Main] Steam overlay: ${overlayEnabled ? 'enabled ✓' : 'failed ✗'}`);
         mainWindow.webContents.send('overlay-ready', overlayEnabled);
       }, 500);
     }

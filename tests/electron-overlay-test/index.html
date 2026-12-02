@@ -199,10 +199,41 @@
       font-size: 14px;
       color: #8b949e;
     }
+
+    /* ── Pause banner (shown while the Steam overlay is open) ── */
+    .pause-banner {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(13, 17, 23, 0.55);
+      backdrop-filter: blur(2px);
+      pointer-events: none;
+    }
+    .pause-banner[hidden] { display: none; }
+    .pause-title {
+      font-size: 40px;
+      font-weight: 700;
+      color: #d29922;
+      text-shadow: 0 0 30px rgba(210, 153, 34, 0.5);
+    }
+    .pause-subtitle {
+      font-size: 14px;
+      color: #8b949e;
+    }
   </style>
 </head>
 <body>
   <canvas id="bg"></canvas>
+
+  <div class="pause-banner" id="pause-banner" hidden>
+    <div class="pause-title">⏸ PAUSED</div>
+    <div class="pause-subtitle" id="pause-subtitle">Steam overlay is open</div>
+  </div>
 
   <div class="ui">
     <!-- FPS counter (top-left) -->
@@ -266,6 +297,12 @@
           <span class="label">Active</span>
           <span class="value" id="overlay-active">
             <span class="dot gray"></span>Waiting…
+          </span>
+        </div>
+        <div class="status-row">
+          <span class="label">Game state</span>
+          <span class="value" id="game-state">
+            <span class="dot green"></span>Running
           </span>
         </div>
         <button class="btn" id="open-overlay-btn" disabled>
@@ -379,6 +416,12 @@
     let lastRafFire = performance.now();
     let rafId = null;
 
+    // Set by the 'game-overlay-activated' handler below. While true, the
+    // loop keeps running (so it resumes instantly) but skips updating and
+    // drawing — this is the "pause the game" use case onGameOverlayActivated
+    // exists for.
+    let gamePaused = false;
+
     function resumeLoop() {
       const now = performance.now();
       lastFrameTime = now;
@@ -391,6 +434,15 @@
     function loop(now) {
       rafId = null;
       lastRafFire = now;
+
+      if (gamePaused) {
+        lastFrameTime = now;
+        lastFpsTime = now;
+        frameCount = 0;
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
       frameTime = now - lastFrameTime;
       lastFrameTime = now;
       frameCount++;
@@ -477,6 +529,29 @@
       } else {
         activeEl.innerHTML = '<span class="dot red"></span>Failed to start';
         openBtn.disabled = true;
+      }
+    });
+
+    // steam.overlay.onGameOverlayActivated() in main.js forwards every
+    // open/close here so the demo can actually pause on it, not just log it.
+    ipcRenderer.on('game-overlay-activated', (_, event) => {
+      const { active, userInitiated, appId } = event;
+      gamePaused = active;
+
+      const gameStateEl = document.getElementById('game-state');
+      const pauseBanner = document.getElementById('pause-banner');
+      const pauseSubtitle = document.getElementById('pause-subtitle');
+
+      if (active) {
+        gameStateEl.innerHTML = '<span class="dot yellow"></span>Paused';
+        pauseSubtitle.textContent = userInitiated
+          ? `Steam overlay opened (Shift+Tab) — App ${appId}`
+          : `Steam overlay opened by the game — App ${appId}`;
+        pauseBanner.hidden = false;
+      } else {
+        gameStateEl.innerHTML = '<span class="dot green"></span>Running';
+        pauseBanner.hidden = true;
+        resumeLoop();
       }
     });
 
