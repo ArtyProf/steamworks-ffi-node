@@ -6,10 +6,12 @@
  *
  * Lives at src/types/koffi/index.d.ts (not a flat .d.ts file) because
  * tsconfig.json's "typeRoots"/"types" entries auto-load type packages
- * structured this way for every compilation using this tsconfig -- e.g.
- * ts-node compiling a single tests/ts/*.ts file directly, which does not
- * follow tsconfig's "include" glob the way a full `tsc` project build does
- * and would otherwise miss a flat ambient .d.ts file entirely.
+ * structured this way for every compilation using this tsconfig -- e.g. an
+ * editor's language service type-checking a single tests/ts/*.ts file
+ * directly, which does not follow tsconfig's "include" glob the way a full
+ * `tsc` project build does and would otherwise miss a flat ambient .d.ts
+ * file entirely. (Test files are run with tsx, which transpiles without
+ * type-checking, so this only matters for `tsc` itself and editor tooling.)
  *
  * See the header comment in src/types/koffi/index.d.ts for why this
  * shim exists in the first place.

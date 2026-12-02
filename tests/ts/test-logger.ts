@@ -8,7 +8,7 @@
  * This does NOT need a running Steam client or the Steamworks SDK.
  *
  * Usage:
- *   ts-node tests/ts/test-logger.ts
+ *   tsx tests/ts/test-logger.ts
  */
 
 import * as assert from 'assert';

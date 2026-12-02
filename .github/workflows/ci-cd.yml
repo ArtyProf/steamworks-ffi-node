@@ -13,16 +13,21 @@ permissions:
 jobs:
   # Build native modules for all platforms
   build-native:
-    name: Build Native (${{ matrix.os }})
+    name: Build Native (${{ matrix.platform }}-${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
-    
+
     strategy:
       matrix:
         include:
+          # macos-latest is an Apple Silicon (arm64) host; node-gyp cross-compiles
+          # the x64 slice from there, and builds arm64 natively for the other entry.
+          # Both entries intentionally share this runner label -- there is no
+          # separate hosted Intel macOS runner anymore, and pinning to an older
+          # versioned label (e.g. macos-14) breaks once GitHub retires that image.
           - os: macos-latest
             platform: darwin
             arch: x64
-          - os: macos-14
+          - os: macos-latest
             platform: darwin
             arch: arm64
           - os: windows-latest
@@ -34,10 +39,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: '24.x'
 
@@ -74,7 +79,7 @@ jobs:
     
     # Upload artifact for later use
     - name: Upload prebuild artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: prebuild-${{ matrix.platform }}-${{ matrix.arch }}
         path: prebuilds/
@@ -92,10 +97,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
     
@@ -125,10 +130,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: '24.x'
 
@@ -136,7 +141,13 @@ jobs:
       run: npm ci
 
     - name: Audit dependencies for known vulnerabilities
-      run: npm audit --audit-level=high
+      # --omit=optional excludes node-gyp (optionalDependencies, used only by
+      # the build:native maintainer script, never installed/run for consumers
+      # whose platform doesn't support it, and never invoked at runtime). Its
+      # own tar/undici sub-dependencies carry high-severity advisories with no
+      # fix available in any version node-gyp itself declares a compatible
+      # range for -- this scopes the gate to what actually ships to consumers.
+      run: npm audit --audit-level=high --omit=optional
 
     - name: TypeScript type check
       run: npx tsc --noEmit
@@ -154,7 +165,7 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 2
     
@@ -195,10 +206,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: '24.x'
         registry-url: 'https://registry.npmjs.org'
@@ -214,25 +225,25 @@ jobs:
     
     # Download all prebuild artifacts
     - name: Download macOS x64 prebuild
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: prebuild-darwin-x64
         path: prebuilds/
     
     - name: Download macOS arm64 prebuild
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: prebuild-darwin-arm64
         path: prebuilds/
     
     - name: Download Windows x64 prebuild
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: prebuild-win32-x64
         path: prebuilds/
     
     - name: Download Linux x64 prebuild
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: prebuild-linux-x64
         path: prebuilds/
@@ -372,7 +383,7 @@ jobs:
         ls -la prebuilds.tar.gz
     
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v1
+      uses: softprops/action-gh-release@v3
       with:
         tag_name: v${{ needs.check-version.outputs.version }}
         name: Release v${{ needs.check-version.outputs.version }}

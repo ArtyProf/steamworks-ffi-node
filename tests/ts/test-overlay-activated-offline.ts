@@ -14,7 +14,7 @@
  * test:overlay-activated:ts` exercises those against a real Steam client.
  *
  * Usage:
- *   npx ts-node tests/ts/test-overlay-activated-offline.ts
+ *   npx tsx tests/ts/test-overlay-activated-offline.ts
  */
 
 import { test, beforeEach } from 'node:test';

@@ -1386,7 +1386,7 @@ npm run test:matchmaking:join:js
 
 **Direct join with lobby ID:**
 ```bash
-npx ts-node tests/ts/test-matchmaking-join.ts <lobbyId>
+npx tsx tests/ts/test-matchmaking-join.ts <lobbyId>
 ```
 
 ---

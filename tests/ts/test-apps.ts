@@ -2,7 +2,7 @@
  * Steam Apps/DLC Manager Test
  * 
  * Tests DLC ownership, app metadata, beta branches, and launch parameters
- * Run with: npx ts-node tests/ts/test-apps.ts
+ * Run with: npx tsx tests/ts/test-apps.ts
  */
 
 import SteamworksSDK from '../../src';

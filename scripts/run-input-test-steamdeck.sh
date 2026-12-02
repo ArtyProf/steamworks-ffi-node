@@ -153,9 +153,9 @@ fi
 echo ""
 if $USE_TS; then
   echo "▶  Running TypeScript input test..."
-  echo "   Command: npx ts-node tests/ts/test-input.ts ${EXTRA_ARGS[*]}"
+  echo "   Command: npx tsx tests/ts/test-input.ts ${EXTRA_ARGS[*]}"
   echo ""
-  npx ts-node tests/ts/test-input.ts "${EXTRA_ARGS[@]}"
+  npx tsx tests/ts/test-input.ts "${EXTRA_ARGS[@]}"
 else
   echo "▶  Running JavaScript input test..."
   echo "   Command: node tests/js/test-input.js ${EXTRA_ARGS[*]}"

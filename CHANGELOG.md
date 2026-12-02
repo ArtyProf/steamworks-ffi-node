@@ -5,24 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.12.0] - 2026-12-02
 
 ### Added
-- **Custom logger support** (`steam.setLogger(logger)` / `SteamLogger.setLogger(logger)`): the library's log output can now go to any console-like logger (pino, winston, electron-log, log4js, or a small adapter) instead of the console, so hosts can put it in their own log files. Anything with `debug`, `info`, `warn` and `error` methods works, and arguments pass through unformatted. `setLogger(null)` restores console output, and `SteamLogger.getLogger()` returns the logger in use. Debug messages still follow `setDebug()`. If the logger throws, that message goes to the console instead, so a broken logger can't break a Steam call. New exported types: `SteamLogSink`, `SteamLogLevel`.
-- **`npm run test:logger:js` / `:ts`**: checks logger routing, debug gating, console restore and throwing-logger fallback. No Steam client needed.
+- **Custom logger support** — `steam.setLogger(logger)` routes all library output to any console-like logger (pino, winston, electron-log, etc.) instead of `console`. `setLogger(null)` restores console output; `setDebug()` still gates debug messages; a throwing logger falls back to console rather than breaking a Steam call. New types: `SteamLogSink`, `SteamLogLevel`. (`npm run test:logger:js`/`:ts`)
+- **`steam.overlay.onGameOverlayActivated(handler)`** — fires `{ active, userInitiated, appId }` when Steam's overlay opens or closes, so a game can pause/mute. Only fires in a process Steam has injected its overlay into (e.g. Electron after `addElectronSteamOverlay()`). Can subscribe before `init()`; a throwing or rejecting handler is logged, not fatal. (`npm run test:overlay-activated:js`/`:ts`, `:offline:js`/`:ts`)
 
 ### Fixed
-- **50 log calls bypassed `SteamLogger`** in `SteamStatsManager`, `SteamLeaderboardManager`, `SteamAchievementManager`, `SteamWorkshopManager`, `SteamFriendsManager` and `SteamCallbackPoller`. They predate the `SteamLogger` refactor and still called `console` directly, so they couldn't be redirected and printed even with debug mode off. They now go through `SteamLogger`: progress messages (e.g. `Got stat "x": 5`, `Uploading score: ...`) are debug-level, matching the conversions already made in that refactor (e.g. "Attempting to unlock achievement"), and the callback poller's warnings and errors keep their level. **Progress messages now print only when `setDebug(true)` is on.**
-- `[Steamworks] Debug mode enabled` now goes through the logger instead of straight to `console.log`.
-- **`steam.overlay.onGameOverlayActivated(handler)`** — exposes `GameOverlayActivated_t` (`k_iSteamFriendsCallbacks + 31`), the only signal Steam gives that its overlay has opened or closed, so a game can pause and mute while the player is in it. Fires with `{ active, userInitiated, appId }` whether the player pressed the overlay hotkey or the game called one of the `activateGameOverlay*()` methods. Steam only raises it in a process it has injected its overlay renderer into: an Electron app after `addElectronSteamOverlay()`, not a plain Node.js console process. You can subscribe before `init()` (the callback registers once `init()` succeeds), and a handler that throws or returns a rejected promise is logged without stopping the others. The callback is registered through a new internal `SteamPushCallback` helper, which builds its koffi types at registration time so they stay valid after `shutdown()`'s `koffi.reset()`, and which can be unregistered more than once without throwing.
-- **`tests/js/test-overlay-activated.js` / `tests/ts/test-overlay-activated.ts`** (`npm run test:overlay-activated:js` / `:ts`) — live check against a Steam client. It asserts only what holds whether or not any event arrives (a plain Node process never gets one), and exits non-zero on failure.
-- **`tests/js/test-overlay-activated-offline.js` / `tests/ts/test-overlay-activated-offline.ts`** (`npm run test:overlay-activated:offline:js` / `:ts`) — deterministic test with no Steam client. A fake `steam_api` raises `GameOverlayActivated_t` through the vtable of the callback object the library registers, covering the struct layout, the event mapping, handler isolation (including rejected `async` handlers) and the register/unregister lifecycle.
+- **50 log calls bypassed `SteamLogger`** across `SteamStatsManager`, `SteamLeaderboardManager`, `SteamAchievementManager`, `SteamWorkshopManager`, `SteamFriendsManager` and `SteamCallbackPoller` — leftover `console.*` calls from before the logger refactor. Now routed through `SteamLogger` (progress messages at debug level), so they respect `setDebug()`/`setLogger()` like everything else.
 
 ### Changed
-- **`onGameLobbyJoinRequested()`, `onMicroTxnAuthorizationResponse()`, and the internal `GetTicketForWebApiResponse_t` callback migrated onto `SteamPushCallback`** — these three predate the generic helper `onGameOverlayActivated()` introduced it with, and each hand-rolled the same `CCallbackBase` + `koffi.register` + `SteamAPI_RegisterCallback` vtable plumbing against koffi types defined at *module scope* (`CCallbackBase`, `FnCallbackRunPtr`, etc., in `SteamLibraryLoader.ts`). Since `shutdown()` ends with `koffi.reset()`, which per koffi's own docs invalidates every type defined before it, a module-scope type is a latent use-after-free the next time any of these three re-registers after a `shutdown()` → `init()` cycle in the same process — `SteamPushCallback` avoids this by building its koffi types fresh in `register()`, never at module scope. The three also only guarded against a handler throwing *synchronously*; an `async` handler whose promise rejected became an unhandled rejection, which crashes a modern Node process — `SteamPushCallback`'s `notifyHandlers()` catches that too. No public API changes: `onGameLobbyJoinRequested()` and `onMicroTxnAuthorizationResponse()` behave exactly as documented, just backed by the hardened, de-duplicated implementation. Net effect: ~215 fewer lines across `SteamMatchmakingManager.ts` and `SteamUserManager.ts`. Verified by driving all three callbacks through their actual registered vtables with a fake `steam_api`, the same technique `test-overlay-activated-offline.ts` uses.
+- **`onGameLobbyJoinRequested()`, `onMicroTxnAuthorizationResponse()`, and the internal `GetTicketForWebApiResponse_t` callback migrated onto `SteamPushCallback`** (the helper `onGameOverlayActivated()` introduced) — fixes a latent use-after-free if any of the three re-registers after a `shutdown()` → `init()` cycle (they held koffi types at module scope, which `koffi.reset()` invalidates), and now handles a rejecting `async` handler instead of crashing the process. No API changes. ~215 fewer lines overall.
+- **`typescript` 6.0.3 → 7.0.2; `ts-node` replaced by `tsx`** — TS7 is the new native (Go-ported) compiler. `ts-node` (unmaintained since 2023) crashes outright under it, so every `test:*:ts` script now runs via `tsx` instead, which doesn't depend on TypeScript's compiler internals.
+- **Dependency bumps** (Dependabot): `node-gyp` → 13.0.2, `node-addon-api` → 8.9.2, `koffi` → 3.1.6, `@types/node` → 26.4.0, `electron` → 43.8.1 (`tests/electron-overlay-test`, fixes 4 advisories). `tar`/`undici` advisories have no fix available (transitive via `node-gyp`, build-tooling only) and are left open; CI's audit gate now runs with `--omit=optional` so it scopes to what actually ships to consumers instead of failing on these.
 
 ### Documentation
-- **README.md, `docs/README.md`, `docs/OVERLAY_MANAGER.md`** — overlay function count updated from 7 to 8, and `onGameOverlayActivated()` documented.
+- Overlay function count updated to 8 (README, `docs/README.md`, `docs/OVERLAY_MANAGER.md`).
+- `tests/electron-overlay-test` now demonstrates `setLogger()` and `onGameOverlayActivated()` (the demo actually pauses when the overlay opens).
 
 ## [0.11.3] - 2026-09-24
 
@@ -601,6 +600,7 @@ steam.init({ appId: 480 });
 
 | Version | Date | Major Features |
 |---------|------|----------------|
+| 0.12.0 | 2026-12-02 | `steam.setLogger()` for custom log sinks; `steam.overlay.onGameOverlayActivated()` for pause-on-overlay; migrated remaining push-callbacks onto the shared `SteamPushCallback` helper; `typescript` 7 + `tsx` (replacing unmaintained `ts-node`); dependency bumps (`node-gyp`, `node-addon-api`, `koffi`, `@types/node`, `electron`) |
 | 0.11.3 | 2026-09-24 | `steam.user.onMicroTxnAuthorizationResponse()` for in-overlay purchase dialogs (#84); fix hardcoded Steam interface accessor versions breaking on SDK bumps — reflection-based resolution against the loaded library instead (relates to #83); new `test-sdks/` + `npm run test:sdk-version-compat:js`/`:ts` verification tooling |
 | 0.11.2 | 2026-08-26 | `onGameLobbyJoinRequested()` + `getConnectLobbyIdFromCommandLine()` for lobby invites; fix leaderboard callback struct packing on macOS/Linux corrupting `uploadScore()` results (#74/#75); fix `downloadLeaderboardEntriesForUsers()` Steam ID array encoding |
 | 0.11.1 | 2026-08-15 | Fix koffi 3.x breaking macOS universal (x64+arm64) Electron builds; new `npx steamworks-fetch-universal-koffi` command |
@@ -634,6 +634,7 @@ steam.init({ appId: 480 });
 | 0.2.0 | 2025-10-10 | Achievements |
 | 0.1.1 | 2025-10-01 | Initial release, Core API |
 
+[0.12.0]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.12.0
 [0.11.3]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.3
 [0.11.2]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.2
 [0.11.1]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.1

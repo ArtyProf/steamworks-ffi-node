@@ -203,7 +203,7 @@ async function testMatchmakingHost(): Promise<void> {
   console.log('Run test-matchmaking-join.ts on another machine to join.');
   console.log('');
   console.log('Or join directly with:');
-  console.log(`  npx ts-node tests/ts/test-matchmaking-join.ts ${lobbyId}`);
+  console.log(`  npx tsx tests/ts/test-matchmaking-join.ts ${lobbyId}`);
   console.log('');
   console.log('Press Ctrl+C to leave lobby and exit.');
   console.log('');

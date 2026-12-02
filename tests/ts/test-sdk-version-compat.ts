@@ -12,8 +12,8 @@
  * when Valve bumps an interface version between SDK releases.
  *
  * Usage:
- *   ts-node tests/ts/test-sdk-version-compat.ts
- *   ts-node tests/ts/test-sdk-version-compat.ts --sdk=test-sdks/1.64
+ *   tsx tests/ts/test-sdk-version-compat.ts
+ *   tsx tests/ts/test-sdk-version-compat.ts --sdk=test-sdks/1.64
  */
 
 import * as fs from 'fs';

@@ -9,7 +9,7 @@
  *   npm run test:matchmaking:join:ts
  * 
  * Optional: Pass a lobby ID as argument to join directly:
- *   npx ts-node tests/ts/test-matchmaking-join.ts <lobbyId>
+ *   npx tsx tests/ts/test-matchmaking-join.ts <lobbyId>
  * 
  * Methods tested in this file:
  *   - requestLobbyList()

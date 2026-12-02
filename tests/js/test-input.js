@@ -10,8 +10,8 @@
  * - Without virtual controller: npm run test:input:js
  */
 
-// Register ts-node to allow importing TypeScript modules
-require('ts-node/register');
+// Register tsx to allow importing TypeScript modules
+require('tsx/cjs');
 
 const SteamworksSDK = require('../../dist/steam').default;
 const { SteamInputType, SteamInputGlyphSize, ControllerHapticLocation } = require('../../dist/types');

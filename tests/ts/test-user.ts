@@ -161,7 +161,7 @@ async function testUserAPI() {
       } else {
         console.log('\n💡 To validate tickets with Steam Web API:');
         console.log('   - Set STEAM_WEB_API_KEY environment variable');
-        console.log('   - Or pass API key as argument: npx ts-node test-user.ts YOUR_KEY');
+        console.log('   - Or pass API key as argument: npx tsx test-user.ts YOUR_KEY');
         console.log('   - Get your key from: https://steamcommunity.com/dev/apikey');
       }
       

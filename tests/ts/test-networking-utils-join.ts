@@ -11,7 +11,7 @@
  *   npm run test:networking:join:ts
  * 
  * Optional: Pass a ping location string as argument:
- *   npx ts-node tests/ts/test-networking-utils-join.ts "ping_location_string_here"
+ *   npx tsx tests/ts/test-networking-utils-join.ts "ping_location_string_here"
  * 
  * Methods tested in this file:
  *   - initRelayNetworkAccess()
@@ -170,7 +170,7 @@ async function testNetworkingUtilsJoin(): Promise<void> {
     console.log('To test ping estimation, either:');
     console.log('1. Run test-networking-utils-host.ts and copy the location string');
     console.log('2. Pass a location string as argument:');
-    console.log('   npx ts-node tests/ts/test-networking-utils-join.ts "location_string"');
+    console.log('   npx tsx tests/ts/test-networking-utils-join.ts "location_string"');
     console.log('');
     
     // Offer to enter it manually
