@@ -62,12 +62,16 @@ function rewriteLinks(content) {
     if (docName === 'README.md') continue;
 
     const base = docName.replace(/\.md$/, '');
+    // GitHub wiki only resolves extension-less links (Page-Name) to the page
+    // view; a ".md" suffix falls through to a raw-file link instead
+    // (https://raw.githubusercontent.com/wiki/...), not the rendered page.
+    const wikiTarget = wikiName.replace(/\.md$/, '');
     // ](./DOC_NAME.md) or ](DOC_NAME.md)
-    out = out.replace(new RegExp(`\\]\\((?:\\./)?${base}\\.md\\)`, 'g'), `](${wikiName})`);
+    out = out.replace(new RegExp(`\\]\\((?:\\./)?${base}\\.md\\)`, 'g'), `](${wikiTarget})`);
     // ](https://github.com/<repo>/blob/main/docs/DOC_NAME.md)
     out = out.replace(
       new RegExp(`\\]\\(https://github\\.com/${REPO_SLUG}/blob/main/docs/${base}\\.md\\)`, 'g'),
-      `](${wikiName})`,
+      `](${wikiTarget})`,
     );
   }
   return out;
