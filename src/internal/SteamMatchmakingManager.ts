@@ -1,7 +1,8 @@
 import * as koffi from 'koffi';
-import { SteamLibraryLoader, CCallbackBase, FnCallbackRunPtr, FnCallbackRunResultPtr, FnGetCallbackSizeBytesPtr } from './SteamLibraryLoader';
+import { SteamLibraryLoader } from './SteamLibraryLoader';
 import { SteamAPICore } from './SteamAPICore';
 import { SteamCallbackPoller } from './SteamCallbackPoller';
+import { SteamPushCallback, notifyHandlers } from './SteamPushCallback';
 import { SteamLogger } from './SteamLogger';
 import {
   K_I_LOBBY_CREATED,
@@ -49,11 +50,23 @@ const LobbyMatchList_t = koffi.struct('LobbyMatchList_t', {
   m_nLobbiesMatching: 'uint32',
 });
 
-// GameLobbyJoinRequested_t: two CSteamIDs (uint64), 16 bytes, no padding
-const GameLobbyJoinRequested_t = koffi.struct('GameLobbyJoinRequested_t', {
-  m_steamIDLobby: 'uint64',
-  m_steamIDFriend: 'uint64',
-});
+/** sizeof(GameLobbyJoinRequested_t): two CSteamIDs (uint64), 16 bytes, no padding */
+export const GAME_LOBBY_JOIN_REQUESTED_SIZE = 16;
+
+/**
+ * Decode GameLobbyJoinRequested_t from Steam's raw bytes
+ */
+export function parseGameLobbyJoinRequested(buffer: Buffer): GameLobbyJoinRequestedType {
+  if (buffer.length < GAME_LOBBY_JOIN_REQUESTED_SIZE) {
+    throw new RangeError(
+      `GameLobbyJoinRequested_t needs ${GAME_LOBBY_JOIN_REQUESTED_SIZE} bytes, got ${buffer.length}`,
+    );
+  }
+  return {
+    m_steamIDLobby: buffer.readBigUInt64LE(0),
+    m_steamIDFriend: buffer.readBigUInt64LE(8),
+  };
+}
 
 /**
  * SteamMatchmakingManager
@@ -108,16 +121,20 @@ export class SteamMatchmakingManager {
   private pendingChatMessages: LobbyChatMessageEvent[] = [];
 
   // Registered push callback for GameLobbyJoinRequested_t
-  private lobbyJoinCallback: any = null;
-  private lobbyJoinCallbackObject: any = null;
-  private lobbyJoinCallbackRegistered: boolean = false;
-  private lobbyJoinVTable: any = null; // Keep vtable alive
-  private lobbyJoinCallbackFunctions: any[] = []; // Keep registered functions alive
+  private readonly gameLobbyJoinRequestedCallback: SteamPushCallback;
 
   constructor(libraryLoader: SteamLibraryLoader, apiCore: SteamAPICore) {
     this.libraryLoader = libraryLoader;
     this.apiCore = apiCore;
     this.callbackPoller = new SteamCallbackPoller(libraryLoader, apiCore);
+    this.gameLobbyJoinRequestedCallback = new SteamPushCallback(
+      libraryLoader,
+      apiCore,
+      'GameLobbyJoinRequested',
+      K_I_GAME_LOBBY_JOIN_REQUESTED,
+      GAME_LOBBY_JOIN_REQUESTED_SIZE,
+      (data) => this.handleGameLobbyJoinRequested(parseGameLobbyJoinRequested(data)),
+    );
   }
 
   // ============================================================================
@@ -509,73 +526,6 @@ export class SteamMatchmakingManager {
   // ============================================================================
 
   /**
-   * Register a push-callback handler for GameLobbyJoinRequested_t
-   *
-   * This is an unprompted Steam callback (not a call result), so it uses
-   * the same low-level koffi.register + SteamAPI_RegisterCallback pattern
-   * as SteamUserManager's Web API ticket callback, rather than
-   * SteamCallbackPoller's poll-for-a-call-result approach.
-   */
-  private registerGameLobbyJoinRequestedCallback(): void {
-    if (this.lobbyJoinCallbackRegistered) return;
-
-    try {
-      // Run(void* pvParam) — used on macOS/Linux
-      const runCallback = (selfPtr: any, pvParam: any) => {
-        try {
-          const response = koffi.decode(pvParam, GameLobbyJoinRequested_t);
-          this.handleGameLobbyJoinRequested(response);
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in GameLobbyJoinRequested callback:', error);
-        }
-      };
-
-      // Run(void* pvParam, bool bIOFailure, uint64 hSteamAPICall) — Steam
-      // dispatches non-call-result callbacks like this one via Run() on
-      // macOS/Linux, but via this RunResult-shaped slot on Windows.
-      const runCallbackResult = (selfPtr: any, pvParam: any, _bIOFailure: boolean, _hSteamAPICall: bigint) => {
-        try {
-          const response = koffi.decode(pvParam, GameLobbyJoinRequested_t);
-          this.handleGameLobbyJoinRequested(response);
-        } catch (error) {
-          SteamLogger.error('[Steamworks] Error in GameLobbyJoinRequested callback (RunResult):', error);
-        }
-      };
-
-      const getCallbackSizeBytes = (_selfPtr: any): number => {
-        return 16; // sizeof(GameLobbyJoinRequested_t) — two uint64 CSteamIDs, no padding
-      };
-
-      this.lobbyJoinCallback = koffi.register(runCallback, FnCallbackRunPtr);
-      const runResultCb = koffi.register(runCallbackResult, FnCallbackRunResultPtr);
-      const getSizeCb = koffi.register(getCallbackSizeBytes, FnGetCallbackSizeBytesPtr);
-
-      // Keep references alive to prevent garbage collection
-      this.lobbyJoinCallbackFunctions = [this.lobbyJoinCallback, runResultCb, getSizeCb];
-
-      this.lobbyJoinVTable = koffi.alloc('void*', 3);
-      koffi.encode(this.lobbyJoinVTable, koffi.array('void*', 3), this.lobbyJoinCallbackFunctions);
-
-      this.lobbyJoinCallbackObject = koffi.alloc(CCallbackBase, 1);
-      koffi.encode(this.lobbyJoinCallbackObject, CCallbackBase, {
-        vfptr: this.lobbyJoinVTable,
-        m_nCallbackFlags: 0,
-        _pad: [0, 0, 0],
-        m_iCallback: K_I_GAME_LOBBY_JOIN_REQUESTED,
-      });
-
-      this.libraryLoader.SteamAPI_RegisterCallback(
-        this.lobbyJoinCallbackObject,
-        K_I_GAME_LOBBY_JOIN_REQUESTED,
-      );
-
-      this.lobbyJoinCallbackRegistered = true;
-    } catch (error) {
-      SteamLogger.error('[Steamworks] Failed to register GameLobbyJoinRequested callback:', error);
-    }
-  }
-
-  /**
    * Handle GameLobbyJoinRequested_t callback from Steam
    */
   private handleGameLobbyJoinRequested(response: GameLobbyJoinRequestedType): void {
@@ -583,14 +533,7 @@ export class SteamMatchmakingManager {
       lobbyId: response.m_steamIDLobby.toString(),
       friendSteamId: response.m_steamIDFriend.toString(),
     };
-
-    for (const handler of this.gameLobbyJoinRequestedHandlers) {
-      try {
-        handler(event);
-      } catch (err) {
-        SteamLogger.error('[Steamworks] GameLobbyJoinRequested handler error:', (err as Error).message);
-      }
-    }
+    notifyHandlers('GameLobbyJoinRequested', this.gameLobbyJoinRequestedHandlers, event);
   }
 
   /**
@@ -626,7 +569,7 @@ export class SteamMatchmakingManager {
    * - `GameLobbyJoinRequested_t` (k_iSteamFriendsCallbacks + 33)
    */
   onGameLobbyJoinRequested(handler: GameLobbyJoinRequestedHandler): () => void {
-    this.registerGameLobbyJoinRequestedCallback();
+    this.gameLobbyJoinRequestedCallback.register();
     this.gameLobbyJoinRequestedHandlers.push(handler);
     return () => {
       const index = this.gameLobbyJoinRequestedHandlers.indexOf(handler);
@@ -688,16 +631,7 @@ export class SteamMatchmakingManager {
    * koffi function pointer.
    */
   cleanup(): void {
-    if (this.lobbyJoinCallbackObject) {
-      this.libraryLoader.SteamAPI_UnregisterCallback(this.lobbyJoinCallbackObject);
-
-      for (const func of this.lobbyJoinCallbackFunctions) {
-        if (func) {
-          koffi.unregister(func);
-        }
-      }
-    }
-    this.lobbyJoinCallbackRegistered = false;
+    this.gameLobbyJoinRequestedCallback.unregister();
     this.gameLobbyJoinRequestedHandlers = [];
   }
 
