@@ -255,7 +255,7 @@ export class SteamAchievementManager {
     }
 
     try {
-      console.log(`[Steamworks] Attempting to clear achievement: ${achievementName}`);
+      SteamLogger.debug(`[Steamworks] Attempting to clear achievement: ${achievementName}`);
       
       // Clear the achievement
       const result = this.libraryLoader.SteamAPI_ISteamUserStats_ClearAchievement(userStatsInterface, achievementName);
@@ -268,7 +268,7 @@ export class SteamAchievementManager {
           // Run callbacks to process the change
           this.apiCore.runCallbacks();
           
-          console.log(`[Steamworks] Achievement cleared successfully: ${achievementName}`);
+          SteamLogger.debug(`[Steamworks] Achievement cleared successfully: ${achievementName}`);
           return true;
         } else {
           SteamLogger.error(`[Steamworks] ERROR: Failed to store stats for clearing achievement: ${achievementName}`);
@@ -472,7 +472,7 @@ export class SteamAchievementManager {
         achievementName
       );
       
-      console.log(`[Steamworks] Achievement icon handle for ${achievementName}: ${iconHandle}`);
+      SteamLogger.debug(`[Steamworks] Achievement icon handle for ${achievementName}: ${iconHandle}`);
       return iconHandle;
     } catch (error) {
       SteamLogger.error(`[Steamworks] ERROR: Error getting achievement icon:`, (error as Error).message);
@@ -526,7 +526,7 @@ export class SteamAchievementManager {
     }
 
     try {
-      console.log(`[Steamworks] Indicating achievement progress: ${achievementName} (${currentProgress}/${maxProgress})`);
+      SteamLogger.debug(`[Steamworks] Indicating achievement progress: ${achievementName} (${currentProgress}/${maxProgress})`);
       
       const result = this.libraryLoader.SteamAPI_ISteamUserStats_IndicateAchievementProgress(
         userStatsInterface,
@@ -537,7 +537,7 @@ export class SteamAchievementManager {
       
       if (result) {
         this.apiCore.runCallbacks();
-        console.log(`[Steamworks] Achievement progress indicated successfully`);
+        SteamLogger.debug(`[Steamworks] Achievement progress indicated successfully`);
         return true;
       } else {
         SteamLogger.error(`[Steamworks] ERROR: Failed to indicate achievement progress`);
@@ -721,7 +721,7 @@ export class SteamAchievementManager {
     }
 
     try {
-      console.log(`[Steamworks] Requesting user stats for Steam ID: ${steamId}`);
+      SteamLogger.debug(`[Steamworks] Requesting user stats for Steam ID: ${steamId}`);
       
       const steamIdNum = BigInt(steamId);
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_RequestUserStats(
@@ -730,7 +730,7 @@ export class SteamAchievementManager {
       );
       
       if (callHandle !== BigInt(0)) {
-        console.log(`[Steamworks] User stats request sent (call handle: ${callHandle})`);
+        SteamLogger.debug(`[Steamworks] User stats request sent (call handle: ${callHandle})`);
         return true;
       } else {
         SteamLogger.error(`[Steamworks] ERROR: Failed to request user stats`);
@@ -880,14 +880,14 @@ export class SteamAchievementManager {
     }
 
     try {
-      console.log(`[Steamworks] Requesting global achievement percentages...`);
+      SteamLogger.debug(`[Steamworks] Requesting global achievement percentages...`);
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_RequestGlobalAchievementPercentages(
         userStatsInterface
       );
       
       if (callHandle !== BigInt(0)) {
-        console.log(`[Steamworks] Global achievement percentages request sent (call handle: ${callHandle})`);
+        SteamLogger.debug(`[Steamworks] Global achievement percentages request sent (call handle: ${callHandle})`);
         return true;
       } else {
         SteamLogger.error(`[Steamworks] ERROR: Failed to request global achievement percentages`);
@@ -951,7 +951,7 @@ export class SteamAchievementManager {
       
       if (result) {
         const percent = koffi.decode(percentPtr, 'float');
-        console.log(`[Steamworks] Achievement ${achievementName} global unlock: ${percent.toFixed(2)}%`);
+        SteamLogger.debug(`[Steamworks] Achievement ${achievementName} global unlock: ${percent.toFixed(2)}%`);
         return percent;
       }
       
@@ -1319,7 +1319,7 @@ export class SteamAchievementManager {
     }
 
     try {
-      console.log(`[Steamworks] Resetting all stats (achievements: ${includeAchievements ? 'YES' : 'NO'})`);
+      SteamLogger.debug(`[Steamworks] Resetting all stats (achievements: ${includeAchievements ? 'YES' : 'NO'})`);
       SteamLogger.warn('[Steamworks] WARNING: This will reset ALL user statistics!');
       
       const result = this.libraryLoader.SteamAPI_ISteamUserStats_ResetAllStats(
@@ -1333,7 +1333,7 @@ export class SteamAchievementManager {
         
         if (storeResult) {
           this.apiCore.runCallbacks();
-          console.log(`[Steamworks] All stats reset successfully`);
+          SteamLogger.debug(`[Steamworks] All stats reset successfully`);
           return true;
         } else {
           SteamLogger.error(`[Steamworks] ERROR: Failed to store stats after reset`);

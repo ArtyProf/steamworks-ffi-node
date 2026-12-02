@@ -11,6 +11,7 @@ The `SteamAPICore` module manages the Steam API lifecycle, including initializat
 - Processing Steam callbacks
 - Checking Steam client status
 - Shutting down the Steam API cleanly
+- Controlling debug output and where log output goes (`setDebug`, `setLogger`)
 
 ## API Reference
 
@@ -115,6 +116,78 @@ steam.setDebug(false);
 [Steamworks] Steam API initialized successfully!
 [Steamworks] Connected to Steam for App ID: 480
 ```
+
+---
+
+### `setLogger(logger: SteamLogSink | null): void`
+
+Send all library log output to a custom logger instead of the console.
+
+By default the library writes to `console`. Any object with `debug`, `info`, `warn`
+and `error` methods can take its place, including `console` itself, pino, winston,
+electron-log, log4js, or a small adapter of your own. Arguments are passed through
+exactly as the library would pass them to `console`, with no pre-formatting, so
+`Error` objects and other values arrive intact.
+
+Call it **BEFORE** `restartAppIfNecessary()` or `init()` to capture early logs.
+The same function is available as `SteamLogger.setLogger()`, and
+`SteamLogger.getLogger()` returns the logger currently in use.
+
+**Parameters:**
+- `logger` (SteamLogSink | null) - A console-like logger, or `null` to restore console output
+
+**Type:**
+```typescript
+interface SteamLogSink {
+  debug(...args: unknown[]): void;
+  info(...args: unknown[]): void;
+  warn(...args: unknown[]): void;
+  error(...args: unknown[]): void;
+}
+```
+
+**Example: an existing logger**
+```typescript
+import SteamworksSDK from 'steamworks-ffi-node';
+import log from 'electron-log/main'; // or a pino / winston logger
+
+const steam = SteamworksSDK.getInstance();
+
+steam.setLogger(log);
+
+// Optional: forward debug messages too, and let the logger's own level decide what to keep
+steam.setDebug(true);
+
+steam.init({ appId: 480 });
+```
+
+**Example: an adapter**
+```typescript
+import { format } from 'util';
+import SteamworksSDK, { SteamLogSink } from 'steamworks-ffi-node';
+
+const toFile: SteamLogSink = {
+  debug: (...args) => writeLine('DEBUG', format(...args)),
+  info: (...args) => writeLine('INFO', format(...args)),
+  warn: (...args) => writeLine('WARN', format(...args)),
+  error: (...args) => writeLine('ERROR', format(...args)),
+};
+
+SteamworksSDK.getInstance().setLogger(toFile);
+```
+
+**Restore console output:**
+```typescript
+steam.setLogger(null);
+```
+
+**Behavior:**
+- Debug messages reach the logger **only while debug mode is enabled** (`setDebug(true)`).
+  Info, warnings and errors always reach it.
+- If the logger throws, that message is written to the console instead, so a broken
+  logger never breaks a Steam call.
+- Covers all of the library's JavaScript log output. The native overlay modules
+  (`native/*-overlay`) print directly to the process's stdout and are not routed.
 
 ---
 

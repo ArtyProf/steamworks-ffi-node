@@ -464,7 +464,7 @@ export class SteamFriendsManager {
       }
     }
 
-    console.log(`[Steamworks] Retrieved ${friends.length} friends`);
+    SteamLogger.debug(`[Steamworks] Retrieved ${friends.length} friends`);
     return friends;
   }
 

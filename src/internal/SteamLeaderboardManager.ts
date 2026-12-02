@@ -227,7 +227,7 @@ export class SteamLeaderboardManager {
     }
 
     try {
-      console.log(`[Steamworks] Finding or creating leaderboard: ${name}`);
+      SteamLogger.debug(`[Steamworks] Finding or creating leaderboard: ${name}`);
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_FindOrCreateLeaderboard(
         userStatsInterface,
@@ -258,7 +258,7 @@ export class SteamLeaderboardManager {
       }
 
       // Successfully got the leaderboard handle! Get full info
-      console.log(`[Steamworks] Leaderboard found/created: ${name} (handle: ${result.m_hSteamLeaderboard})`);
+      SteamLogger.debug(`[Steamworks] Leaderboard found/created: ${name} (handle: ${result.m_hSteamLeaderboard})`);
       return this.getLeaderboardInfo(result.m_hSteamLeaderboard);
       
     } catch (error: any) {
@@ -306,7 +306,7 @@ export class SteamLeaderboardManager {
     }
 
     try {
-      console.log(`[Steamworks] Finding leaderboard: ${name}`);
+      SteamLogger.debug(`[Steamworks] Finding leaderboard: ${name}`);
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_FindLeaderboard(
         userStatsInterface,
@@ -330,12 +330,12 @@ export class SteamLeaderboardManager {
       }
 
       if (!result.m_bLeaderboardFound) {
-        console.log(`[Steamworks] Leaderboard does not exist: ${name}`);
+        SteamLogger.debug(`[Steamworks] Leaderboard does not exist: ${name}`);
         return null;
       }
 
       // Successfully got the leaderboard handle! Get full info
-      console.log(`[Steamworks] Leaderboard found: ${name} (handle: ${result.m_hSteamLeaderboard})`);
+      SteamLogger.debug(`[Steamworks] Leaderboard found: ${name} (handle: ${result.m_hSteamLeaderboard})`);
       return this.getLeaderboardInfo(result.m_hSteamLeaderboard);
       
     } catch (error: any) {
@@ -477,7 +477,7 @@ export class SteamLeaderboardManager {
       const detailsArray = details || [];
       const detailsCount = Math.min(detailsArray.length, 64);
       
-      console.log(`[Steamworks] Uploading score: ${score} (details: ${detailsCount})`);
+      SteamLogger.debug(`[Steamworks] Uploading score: ${score} (details: ${detailsCount})`);
       
       // Properly allocate and populate the details array for Steamworks SDK
       let detailsPtr = null;
@@ -492,7 +492,7 @@ export class SteamLeaderboardManager {
           koffi.encode(detailsPtr, arrayType, detailsArray.slice(0, detailsCount));
           
           actualDetailsCount = detailsCount;
-          console.log(`[Steamworks] Encoded ${detailsCount} int32 value(s) successfully: [${detailsArray.slice(0, 10).join(', ')}${detailsCount > 10 ? '...' : ''}]`);
+          SteamLogger.debug(`[Steamworks] Encoded ${detailsCount} int32 value(s) successfully: [${detailsArray.slice(0, 10).join(', ')}${detailsCount > 10 ? '...' : ''}]`);
       }
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_UploadLeaderboardScore(
@@ -536,7 +536,7 @@ export class SteamLeaderboardManager {
         globalRankPrevious: result.m_nGlobalRankPrevious
       };
 
-      console.log(`[Steamworks] Score uploaded: ${result.m_nScore} | Rank: ${result.m_nGlobalRankPrevious} → ${result.m_nGlobalRankNew} | Changed: ${result.m_bScoreChanged === 1}`);
+      SteamLogger.debug(`[Steamworks] Score uploaded: ${result.m_nScore} | Rank: ${result.m_nGlobalRankPrevious} → ${result.m_nGlobalRankNew} | Changed: ${result.m_bScoreChanged === 1}`);
       return uploadResult;
     } catch (error: any) {
       SteamLogger.error(`[Steamworks] Error uploading score:`, error.message);
@@ -616,7 +616,7 @@ export class SteamLeaderboardManager {
     }
 
     try {
-      console.log(`[Steamworks] Downloading entries (${rangeStart} to ${rangeEnd})`);
+      SteamLogger.debug(`[Steamworks] Downloading entries (${rangeStart} to ${rangeEnd})`);
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_DownloadLeaderboardEntries(
         userStatsInterface,
@@ -643,7 +643,7 @@ export class SteamLeaderboardManager {
       }
 
       if (result.m_cEntryCount === 0) {
-        console.log(`[Steamworks] No entries downloaded`);
+        SteamLogger.debug(`[Steamworks] No entries downloaded`);
         return [];
       }
 
@@ -683,7 +683,7 @@ export class SteamLeaderboardManager {
         }
       }
 
-      console.log(`[Steamworks] Downloaded ${entries.length} entries`);
+      SteamLogger.debug(`[Steamworks] Downloaded ${entries.length} entries`);
       return entries;
     } catch (error: any) {
       SteamLogger.error(`[Steamworks] Error downloading entries:`, error.message);
@@ -742,7 +742,7 @@ export class SteamLeaderboardManager {
 
     try {
       const userCount = Math.min(steamIds.length, 100);
-      console.log(`[Steamworks] Downloading entries for ${userCount} users`);
+      SteamLogger.debug(`[Steamworks] Downloading entries for ${userCount} users`);
 
       if (userCount === 0) {
         return [];
@@ -780,7 +780,7 @@ export class SteamLeaderboardManager {
       }
 
       if (result.m_cEntryCount === 0) {
-        console.log(`[Steamworks] No entries downloaded for specified users`);
+        SteamLogger.debug(`[Steamworks] No entries downloaded for specified users`);
         return [];
       }
 
@@ -820,7 +820,7 @@ export class SteamLeaderboardManager {
         }
       }
 
-      console.log(`[Steamworks] Downloaded ${entries.length} user entries`);
+      SteamLogger.debug(`[Steamworks] Downloaded ${entries.length} user entries`);
       return entries;
     } catch (error: any) {
       SteamLogger.error(`[Steamworks] Error downloading user entries:`, error.message);
@@ -886,7 +886,7 @@ export class SteamLeaderboardManager {
     }
 
     try {
-      console.log(`[Steamworks] Attaching UGC to leaderboard entry`);
+      SteamLogger.debug(`[Steamworks] Attaching UGC to leaderboard entry`);
       
       const callHandle = this.libraryLoader.SteamAPI_ISteamUserStats_AttachLeaderboardUGC(
         userStatsInterface,
@@ -917,7 +917,7 @@ export class SteamLeaderboardManager {
         return false;
       }
 
-      console.log(`[Steamworks] UGC attached successfully`);
+      SteamLogger.debug(`[Steamworks] UGC attached successfully`);
       return true;
     } catch (error: any) {
       SteamLogger.error(`[Steamworks] Error attaching UGC:`, error.message);

@@ -1,6 +1,7 @@
 import * as koffi from 'koffi';
 import { SteamLibraryLoader } from './SteamLibraryLoader';
 import { SteamAPICore } from './SteamAPICore';
+import { SteamLogger } from './SteamLogger';
 import {
   K_I_CREATE_ITEM_RESULT,
   K_I_SUBMIT_ITEM_UPDATE_RESULT,
@@ -103,7 +104,7 @@ export class SteamCallbackPoller {
   ): Promise<T | null> {
     const utilsInterface = this.apiCore.getUtilsInterface();
     if (!utilsInterface) {
-      console.error('[Steamworks] Utils interface not available');
+      SteamLogger.error('[Steamworks] Utils interface not available');
       return null;
     }
 
@@ -142,13 +143,13 @@ export class SteamCallbackPoller {
             utilsInterface,
             callHandle
           );
-          console.error(`[Steamworks] API call failed. Callback ID: ${callbackId}, Struct size: ${koffi.sizeof(resultStruct)}, Reason: ${failureReason}`);
+          SteamLogger.error(`[Steamworks] API call failed. Callback ID: ${callbackId}, Struct size: ${koffi.sizeof(resultStruct)}, Reason: ${failureReason}`);
           return null;
         }
       }
     }
 
-    console.warn(`[Steamworks] API call timed out after ${maxRetries * delayMs}ms`);
+    SteamLogger.warn(`[Steamworks] API call timed out after ${maxRetries * delayMs}ms`);
     return null;
   }
 
@@ -409,7 +410,7 @@ export class SteamCallbackPoller {
         m_eOldState: oldState
       };
     } catch (error) {
-      console.error('[Steamworks] Error parsing connection status callback:', error);
+      SteamLogger.error('[Steamworks] Error parsing connection status callback:', error);
       return null;
     }
   }

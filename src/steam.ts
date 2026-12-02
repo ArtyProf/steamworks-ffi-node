@@ -1,7 +1,8 @@
 import * as koffi from 'koffi';
 import {
   SteamInitOptions,
-  SteamStatus
+  SteamStatus,
+  SteamLogSink
 } from './types';
 import { SteamLibraryLoader } from './internal/SteamLibraryLoader';
 import { SteamAPICore } from './internal/SteamAPICore';
@@ -982,6 +983,37 @@ class SteamworksSDK {
    */
   setDebug(enabled: boolean): void {
     this.apiCore.setDebug(enabled);
+  }
+
+  /**
+   * Send all library log output to a custom logger
+   *
+   * By default the library writes to the console. Pass any object with `debug`,
+   * `info`, `warn` and `error` methods (pino, winston, electron-log, log4js, or
+   * your own adapter) to receive that output instead. Arguments are passed
+   * through unformatted.
+   *
+   * Call this BEFORE restartAppIfNecessary() or init() to capture early logs.
+   *
+   * @param logger - A console-like logger, or `null` to restore console output
+   *
+   * @example
+   * ```typescript
+   * const steam = SteamworksSDK.getInstance();
+   *
+   * steam.setLogger(myLogger);
+   * steam.setDebug(true); // optional: let myLogger's level filter debug output
+   *
+   * steam.init({ appId: 480 });
+   * ```
+   *
+   * @remarks
+   * - Debug messages reach the logger only while debug mode is enabled (see setDebug())
+   * - If the logger throws, that message is written to the console instead
+   * - The native overlay modules print directly to stdout and are not routed
+   */
+  setLogger(logger: SteamLogSink | null): void {
+    this.apiCore.setLogger(logger);
   }
 
   /**

@@ -807,9 +807,9 @@ export class SteamWorkshopManager {
     }
 
     try {
-      console.log(`[Steamworks] Setting search text: "${searchText}"`);
+      SteamLogger.debug(`[Steamworks] Setting search text: "${searchText}"`);
       const success = this.libraryLoader.SteamAPI_ISteamUGC_SetSearchText(ugc, queryHandle, searchText);
-      console.log(`[Steamworks] SetSearchText result: ${success}`);
+      SteamLogger.debug(`[Steamworks] SetSearchText result: ${success}`);
       return success;
     } catch (error) {
       SteamLogger.error('[Steamworks] Error setting search text:', error);
