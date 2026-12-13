@@ -141,13 +141,7 @@ jobs:
       run: npm ci
 
     - name: Audit dependencies for known vulnerabilities
-      # --omit=optional excludes node-gyp (optionalDependencies, used only by
-      # the build:native maintainer script, never installed/run for consumers
-      # whose platform doesn't support it, and never invoked at runtime). Its
-      # own tar/undici sub-dependencies carry high-severity advisories with no
-      # fix available in any version node-gyp itself declares a compatible
-      # range for -- this scopes the gate to what actually ships to consumers.
-      run: npm audit --audit-level=high --omit=optional
+      run: npm audit --audit-level=high
 
     - name: TypeScript type check
       run: npx tsc --noEmit
