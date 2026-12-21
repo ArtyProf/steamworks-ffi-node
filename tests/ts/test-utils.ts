@@ -8,11 +8,13 @@
  * - Device environment information
  */
 
-import SteamworksSDK, { 
+import SteamworksSDK, {
   ENotificationPosition,
   EGamepadTextInputMode,
   EGamepadTextInputLineMode,
-  BATTERY_POWER_AC
+  BATTERY_POWER_AC,
+  ESteamHardwareType,
+  ESteamHardwareDefaultConfig
 } from '../../src';
 
 // Get Steam instance
@@ -119,12 +121,17 @@ console.log('│ Test 3: Device Detection                                       
 console.log('└──────────────────────────────────────────────────────────────────────┘');
 
 try {
-  const isSteamDeck = steam.utils.isSteamRunningOnSteamDeck();
+  const hardwareType = steam.utils.isRunningOnSteamHardware();
+  const isSteamDeck = hardwareType === ESteamHardwareType.SteamDeck;
+  const isRunningUnderProton = steam.utils.isRunningUnderProton();
+  const defaultConfig = steam.utils.getSteamHardwareDefaultConfig();
   const isBigPicture = steam.utils.isSteamInBigPictureMode();
   const isVRStreaming = steam.utils.isVRHeadsetStreamingEnabled();
   const isSteamChina = steam.utils.isSteamChinaLauncher();
-  
-  console.log(`🎮 Steam Deck: ${isSteamDeck ? '✅ Yes' : '❌ No'}`);
+
+  console.log(`🎮 Steam Hardware: ${ESteamHardwareType[hardwareType]} (requires SDK 1.65+, 'None' on older SDKs)`);
+  console.log(`🐧 Running Under Proton: ${isRunningUnderProton ? '✅ Yes' : '❌ No'} (requires SDK 1.65+)`);
+  console.log(`⚙️  Suggested Default Config: ${defaultConfig} (requires SDK 1.65+)`);
   console.log(`📺 Big Picture Mode: ${isBigPicture ? '✅ Yes' : '❌ No'}`);
   console.log(`🥽 VR Streaming: ${isVRStreaming ? '✅ Yes' : '❌ No'}`);
   console.log(`🇨🇳 Steam China: ${isSteamChina ? '✅ Yes' : '❌ No'}`);
@@ -161,6 +168,9 @@ try {
   
   console.log('Device Environment:');
   console.log(`   Steam Deck:      ${env.isSteamDeck}`);
+  console.log(`   Hardware Type:   ${ESteamHardwareType[env.hardwareType]}`);
+  console.log(`   Default Config:  ${ESteamHardwareDefaultConfig[env.hardwareDefaultConfig]}`);
+  console.log(`   Running Proton:  ${env.isRunningUnderProton}`);
   console.log(`   Big Picture:     ${env.isBigPictureMode}`);
   console.log(`   VR Streaming:    ${env.isVRStreamingEnabled}`);
   console.log(`   Steam China:     ${env.isSteamChina}`);
@@ -358,6 +368,7 @@ console.log('Device Environment Summary:');
 console.log(`  🌍 Country: ${env.ipCountry}`);
 console.log(`  🗣️  Language: ${env.steamUILanguage}`);
 console.log(`  🎮 Steam Deck: ${env.isSteamDeck ? 'Yes' : 'No'}`);
+console.log(`  🐧 Running Proton: ${env.isRunningUnderProton ? 'Yes' : 'No'}`);
 console.log(`  📺 Big Picture: ${env.isBigPictureMode ? 'Yes' : 'No'}`);
 console.log(`  🔋 Power: ${env.isOnBattery ? env.batteryPercent + '%' : 'AC Power'}`);
 console.log();

@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### ⚠️ BREAKING CHANGE
+
+- **`steam.utils.isSteamRunningOnSteamDeck()` removed** — SDK 1.65 drops the underlying export entirely (confirmed directly against the real redistributable binaries, both macOS and Linux: the C symbol is genuinely gone, not just deprecated in the header). Use `steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck` instead, which also distinguishes Steam Machine and Steam Frame and works against both pre- and post-1.65 SDKs (returns `ESteamHardwareType.None` on older ones). `getDeviceEnvironment()`'s `isSteamDeck` field is unaffected — it's been repointed at the new check internally.
+
+### Added
+- **SDK 1.65 support for interfaces already covered** (`ISteamUtils`, `ISteamApps`) — verified by diffing the actual exported symbol tables of the 1.64 and 1.65 redistributables (macOS + Linux), not headers, since only `redistributable_bin/` was available for 1.65; function signatures cross-checked against a public Steamworks SDK header mirror.
+  - `steam.utils.isRunningOnSteamHardware()` → `ESteamHardwareType` (None/SteamDeck/SteamMachine/SteamFrame)
+  - `steam.utils.isRunningUnderProton()` → `boolean`
+  - `steam.utils.getSteamHardwareDefaultConfig()` → `ESteamHardwareDefaultConfig` (None/Low/Medium/High/Max/SteamDeck/SteamMachine/SteamFrame)
+  - `steam.apps.setGameRenderResolution(width, height)` and `steam.apps.setGamePerformanceSetting(setting: EGamePerformanceSetting)` — report render resolution/performance preset to Steam for anonymous framerate stats
+  - All four log an error and return a safe default (never throw) against pre-1.65 SDKs, which don't export these symbols — verified live against a running 1.64 Steam client.
+- **`getDeviceEnvironment()` expanded** with the new SDK 1.65 fields — `hardwareType` (`ESteamHardwareType`), `hardwareDefaultConfig` (`ESteamHardwareDefaultConfig`), and `isRunningUnderProton` (`boolean`), alongside the existing `isSteamDeck` (now derived from `hardwareType` internally, computed once rather than re-probing). All three fall back safely (`None`/`None`/`false`) on pre-1.65 SDKs.
+
 ## [0.12.0] - 2026-12-02
 
 ### Added

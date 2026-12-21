@@ -128,3 +128,23 @@ export interface AppBuildInfo {
   /** Install directory path */
   installDir: string;
 }
+
+// ========================================
+// Performance Telemetry (SDK 1.65+)
+// ========================================
+
+/**
+ * The player's current graphics/performance preset, reported to Steam via
+ * `setGamePerformanceSetting()`.
+ *
+ * Steam folds this into anonymous framerate stats if the player has opted
+ * in. Only call this when the value actually changes.
+ */
+export enum EGamePerformanceSetting {
+  NotSet = 0,
+  Low = 1,
+  Medium = 2,
+  High = 3,
+  Ultra = 4,
+  Custom = 5,
+}

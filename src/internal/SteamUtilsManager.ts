@@ -11,6 +11,8 @@ import {
   ImageSize,
   ImageRGBA,
   BATTERY_POWER_AC,
+  ESteamHardwareType,
+  ESteamHardwareDefaultConfig,
 } from '../types';
 
 /**
@@ -48,11 +50,11 @@ import {
  * 
  * @example Check Steam Deck
  * ```typescript
- * if (steam.utils.isSteamRunningOnSteamDeck()) {
+ * if (steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck) {
  *   console.log('Running on Steam Deck!');
  *   enableDeckOptimizations();
  * }
- * 
+ *
  * if (steam.utils.isSteamInBigPictureMode()) {
  *   useControllerUI();
  * }
@@ -333,30 +335,96 @@ export class SteamUtilsManager {
   // ========================================
 
   /**
-   * Checks if running on a Steam Deck device
-   * 
-   * Use this to enable Steam Deck-specific optimizations or UI adjustments.
-   * 
-   * @returns true if running on Steam Deck
-   * 
+   * Which Steam hardware device the game is running on, if any (SDK 1.65+)
+   *
+   * Replaces the old `isSteamRunningOnSteamDeck()` (removed — SDK 1.65 drops
+   * the export entirely): also distinguishes Steam Machine and Steam Frame.
+   * Per Valve's docs, use this for analytics, support or diagnostics
+   * purposes, not to gate functionality.
+   *
+   * @returns The hardware type, or `ESteamHardwareType.None` if not running
+   * on Steam hardware, or if the loaded SDK predates 1.65
+   *
    * @example
    * ```typescript
-   * if (steam.utils.isSteamRunningOnSteamDeck()) {
-   *   setTargetFramerate(40); // Use 40Hz for battery life
-   *   enableDeckTouchControls();
-   *   optimizeForHandheld();
+   * switch (steam.utils.isRunningOnSteamHardware()) {
+   *   case ESteamHardwareType.SteamDeck:
+   *     setTargetFramerate(40);
+   *     break;
+   *   case ESteamHardwareType.SteamMachine:
+   *   case ESteamHardwareType.SteamFrame:
+   *     break;
    * }
    * ```
    */
-  isSteamRunningOnSteamDeck(): boolean {
+  isRunningOnSteamHardware(): ESteamHardwareType {
+    const utils = this.getUtilsInterface();
+    if (!utils) return ESteamHardwareType.None;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUtils_IsRunningOnSteamHardware(utils) as ESteamHardwareType;
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Failed to check Steam hardware type (requires SDK 1.65+):', error);
+      return ESteamHardwareType.None;
+    }
+  }
+
+  /**
+   * Checks if the game is running under the Proton compatibility layer (SDK 1.65+)
+   *
+   * @returns true if running under Proton, false otherwise, including when
+   * the loaded SDK predates 1.65
+   *
+   * @example
+   * ```typescript
+   * if (steam.utils.isRunningUnderProton()) {
+   *   disableWindowsOnlyFeature();
+   * }
+   * ```
+   */
+  isRunningUnderProton(): boolean {
     const utils = this.getUtilsInterface();
     if (!utils) return false;
-    
+
     try {
-      return this.libraryLoader.SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck(utils);
+      return this.libraryLoader.SteamAPI_ISteamUtils_IsRunningUnderProton(utils);
     } catch (error) {
-      SteamLogger.error('[Steamworks] Failed to check Steam Deck:', error);
+      SteamLogger.error('[Steamworks] Failed to check Proton (requires SDK 1.65+):', error);
       return false;
+    }
+  }
+
+  /**
+   * Suggested default graphics/performance preset for the current device (SDK 1.65+)
+   *
+   * Lets you ship one tuned preset per Steam device type and have it keep
+   * working on future Steam hardware you haven't specifically tuned for,
+   * without a game update: by default this returns a value matching whatever
+   * `isRunningOnSteamHardware()` reports (e.g. `SteamDeck` on a Steam Deck),
+   * and may also return a device-specific value for well-behaved 3rd-party
+   * hardware with similar characteristics.
+   *
+   * @returns The suggested preset. Device-specific values (SteamDeck/
+   * SteamMachine/SteamFrame) should map to a configuration tuned for that
+   * device; the general Low–Max values should map to one of your own
+   * user-selectable presets. Returns `None` if the loaded SDK predates 1.65.
+   *
+   * @example
+   * ```typescript
+   * if (steam.utils.getSteamHardwareDefaultConfig() === ESteamHardwareDefaultConfig.SteamDeck) {
+   *   applyDeckTunedSettings();
+   * }
+   * ```
+   */
+  getSteamHardwareDefaultConfig(): ESteamHardwareDefaultConfig {
+    const utils = this.getUtilsInterface();
+    if (!utils) return ESteamHardwareDefaultConfig.None;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig(utils) as ESteamHardwareDefaultConfig;
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Failed to get hardware default config (requires SDK 1.65+):', error);
+      return ESteamHardwareDefaultConfig.None;
     }
   }
 
@@ -1006,15 +1074,17 @@ export class SteamUtilsManager {
 
   /**
    * Gets comprehensive device environment information
-   * 
+   *
    * Returns an object with all device detection flags for easy use.
-   * 
+   *
    * @returns Object with device environment flags
-   * 
+   *
    * @example
    * ```typescript
    * const env = steam.utils.getDeviceEnvironment();
    * console.log(`Steam Deck: ${env.isSteamDeck}`);
+   * console.log(`Hardware: ${ESteamHardwareType[env.hardwareType]}`);
+   * console.log(`Proton: ${env.isRunningUnderProton}`);
    * console.log(`Big Picture: ${env.isBigPictureMode}`);
    * console.log(`On Battery: ${env.isOnBattery}`);
    * console.log(`Battery: ${env.batteryPercent}%`);
@@ -1022,6 +1092,9 @@ export class SteamUtilsManager {
    */
   getDeviceEnvironment(): {
     isSteamDeck: boolean;
+    hardwareType: ESteamHardwareType;
+    hardwareDefaultConfig: ESteamHardwareDefaultConfig;
+    isRunningUnderProton: boolean;
     isBigPictureMode: boolean;
     isVRStreamingEnabled: boolean;
     isSteamChina: boolean;
@@ -1033,9 +1106,13 @@ export class SteamUtilsManager {
   } {
     const battery = this.getCurrentBatteryPower();
     const isOnBattery = battery !== BATTERY_POWER_AC;
-    
+    const hardwareType = this.isRunningOnSteamHardware();
+
     return {
-      isSteamDeck: this.isSteamRunningOnSteamDeck(),
+      isSteamDeck: hardwareType === ESteamHardwareType.SteamDeck,
+      hardwareType,
+      hardwareDefaultConfig: this.getSteamHardwareDefaultConfig(),
+      isRunningUnderProton: this.isRunningUnderProton(),
       isBigPictureMode: this.isSteamInBigPictureMode(),
       isVRStreamingEnabled: this.isVRHeadsetStreamingEnabled(),
       isSteamChina: this.isSteamChinaLauncher(),

@@ -60,7 +60,7 @@ import { SteamOverlay } from './internal/SteamOverlay';
  * steam.input.runFrame();
  * const handle = steam.screenshots.addScreenshotToLibrary('/path/to/image.jpg', null, 1920, 1080);
  * const lobby = await steam.matchmaking.createLobby(ELobbyType.Public, 4);
- * const isSteamDeck = steam.utils.isSteamRunningOnSteamDeck();
+ * const isSteamDeck = steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck;
  * ```
  */
 class SteamworksSDK {
@@ -525,7 +525,7 @@ class SteamworksSDK {
    * @example
    * ```typescript
    * // Check if running on Steam Deck
-   * if (steam.utils.isSteamRunningOnSteamDeck()) {
+   * if (steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck) {
    *   enableDeckOptimizations();
    * }
    * 
@@ -537,7 +537,7 @@ class SteamworksSDK {
    * 
    * // Get device environment
    * const env = steam.utils.getDeviceEnvironment();
-   * console.log(`Country: ${env.ipCountry}, Deck: ${env.isSteamDeck}`);
+   * console.log(`Country: ${env.ipCountry}, Deck: ${env.isSteamDeck}, Proton: ${env.isRunningUnderProton}`);
    * 
    * // Load avatar image
    * const avatarHandle = steam.friends.getSmallFriendAvatar(steamId);

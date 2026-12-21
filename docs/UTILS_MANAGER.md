@@ -19,14 +19,14 @@ Key features include:
 | Category | Functions | Description |
 |----------|-----------|-------------|
 | [System Information](#system-information) | 9 | Battery, country, time, activity |
-| [Device Detection](#device-detection) | 6 | Steam Deck, Big Picture, VR, China |
+| [Device Detection](#device-detection) | 8 | Steam Deck/Machine/Frame, Proton, Big Picture, VR, China |
 | [Overlay Notifications](#overlay-notifications) | 3 | Position and inset control |
 | [Image Loading](#image-loading) | 2 | Load avatar/icon RGBA data |
 | [Gamepad Text Input](#gamepad-text-input) | 5 | Virtual keyboard dialogs |
 | [Text Filtering](#text-filtering) | 2 | Profanity filtering |
 | [Utility Methods](#utility-methods) | 2 | IPC count, VR dashboard |
 
-**Total: 29 Functions**
+**Total: 31 Functions**
 
 ---
 
@@ -251,18 +251,18 @@ console.log(`Connected to: ${universeNames[universe]}`);
 
 Functions for detecting device type and environment.
 
-### `isSteamRunningOnSteamDeck()`
+### `isRunningOnSteamHardware()`
 
-Checks if running on a Steam Deck device.
+Which Steam hardware device the game is running on, if any. _Requires Steamworks SDK 1.65+_ — returns `ESteamHardwareType.None` on older SDKs.
 
 **Steamworks SDK Functions:**
-- `SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck()` - Check Steam Deck
+- `SteamAPI_ISteamUtils_IsRunningOnSteamHardware()` - Check hardware type
 
-**Returns:** `boolean` - `true` if running on Steam Deck
+**Returns:** `ESteamHardwareType` - `None` (0), `SteamDeck` (1), `SteamMachine` (2), or `SteamFrame` (3)
 
 **Example:**
 ```typescript
-if (steam.utils.isSteamRunningOnSteamDeck()) {
+if (steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck) {
   console.log('Running on Steam Deck!');
   setTargetFramerate(40);        // Better battery life
   enableTouchControls();
@@ -272,8 +272,49 @@ if (steam.utils.isSteamRunningOnSteamDeck()) {
 ```
 
 **Notes:**
-- Use for Steam Deck-specific optimizations
-- Consider battery life, screen size, and input methods
+- Replaces the removed `isSteamRunningOnSteamDeck()` — SDK 1.65 drops that export entirely, it's not just deprecated
+- Per Valve's docs, use this for analytics/diagnostics, not to gate functionality
+- Use for device-specific optimizations; consider battery life, screen size, and input methods
+
+---
+
+### `isRunningUnderProton()`
+
+Checks if the game is running under the Proton compatibility layer (Linux). _Requires Steamworks SDK 1.65+_ — returns `false` on older SDKs.
+
+**Steamworks SDK Functions:**
+- `SteamAPI_ISteamUtils_IsRunningUnderProton()` - Check Proton
+
+**Returns:** `boolean` - `true` if running under Proton
+
+**Example:**
+```typescript
+if (steam.utils.isRunningUnderProton()) {
+  disableWindowsOnlyFeature();
+}
+```
+
+---
+
+### `getSteamHardwareDefaultConfig()`
+
+Suggested default graphics/performance preset for the current device. _Requires Steamworks SDK 1.65+_ — returns `ESteamHardwareDefaultConfig.None` on older SDKs.
+
+**Steamworks SDK Functions:**
+- `SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig()` - Get suggested preset
+
+**Returns:** `ESteamHardwareDefaultConfig` - `None` (0), `Low`/`Medium`/`High`/`Max` (1–4), or a device-specific value: `SteamDeck` (5), `SteamMachine` (6), `SteamFrame` (7)
+
+**Example:**
+```typescript
+if (steam.utils.getSteamHardwareDefaultConfig() === ESteamHardwareDefaultConfig.SteamDeck) {
+  applyDeckTunedSettings();
+}
+```
+
+**Notes:**
+- Lets you ship one tuned preset per Steam device type that keeps working on future Steam hardware without a game update
+- Device-specific values should map to a configuration tuned for that device; the general Low–Max values should map to one of your own user-selectable presets
 
 ---
 
@@ -375,6 +416,9 @@ Gets comprehensive device environment information (convenience method).
 ```typescript
 interface DeviceEnvironment {
   isSteamDeck: boolean;
+  hardwareType: ESteamHardwareType;              // None/SteamDeck/SteamMachine/SteamFrame (SDK 1.65+)
+  hardwareDefaultConfig: ESteamHardwareDefaultConfig; // Suggested preset (SDK 1.65+)
+  isRunningUnderProton: boolean;                 // SDK 1.65+
   isBigPictureMode: boolean;
   isVRStreamingEnabled: boolean;
   isSteamChina: boolean;
@@ -392,6 +436,9 @@ const env = steam.utils.getDeviceEnvironment();
 
 console.log('Device Environment:');
 console.log(`  Steam Deck:      ${env.isSteamDeck}`);
+console.log(`  Hardware Type:   ${ESteamHardwareType[env.hardwareType]}`);
+console.log(`  Default Config:  ${ESteamHardwareDefaultConfig[env.hardwareDefaultConfig]}`);
+console.log(`  Running Proton:  ${env.isRunningUnderProton}`);
 console.log(`  Big Picture:     ${env.isBigPictureMode}`);
 console.log(`  VR Streaming:    ${env.isVRStreamingEnabled}`);
 console.log(`  Steam China:     ${env.isSteamChina}`);
@@ -405,6 +452,7 @@ console.log(`  Universe:        ${env.connectedUniverse}`);
 **Notes:**
 - Convenience method that gathers all device info at once
 - Useful for initialization and logging
+- `hardwareType`, `hardwareDefaultConfig`, and `isRunningUnderProton` require SDK 1.65+ — they fall back to `None`/`None`/`false` on older SDKs (never throw)
 
 ---
 
@@ -961,6 +1009,9 @@ interface ImageRGBA {
 // Device environment
 interface DeviceEnvironment {
   isSteamDeck: boolean;
+  hardwareType: ESteamHardwareType;              // SDK 1.65+
+  hardwareDefaultConfig: ESteamHardwareDefaultConfig; // SDK 1.65+
+  isRunningUnderProton: boolean;                 // SDK 1.65+
   isBigPictureMode: boolean;
   isVRStreamingEnabled: boolean;
   isSteamChina: boolean;
@@ -982,6 +1033,7 @@ const BATTERY_POWER_AC = 255;  // Returned when on AC power
 ```typescript
 import SteamworksSDK, { 
   ENotificationPosition,
+  ESteamHardwareType,
   BATTERY_POWER_AC 
 } from 'steamworks-ffi-node';
 
@@ -996,6 +1048,8 @@ async function utilsExample() {
   console.log(`Country: ${env.ipCountry}`);
   console.log(`Language: ${env.steamUILanguage}`);
   console.log(`Steam Deck: ${env.isSteamDeck}`);
+  console.log(`Hardware Type: ${ESteamHardwareType[env.hardwareType]}`);
+  console.log(`Running Under Proton: ${env.isRunningUnderProton}`);
   console.log(`Big Picture: ${env.isBigPictureMode}`);
   console.log(`On Battery: ${env.isOnBattery}`);
   if (env.batteryPercent !== null) {
@@ -1057,7 +1111,7 @@ utilsExample();
 ## Best Practices
 
 1. **Check Steam Deck First**
-   - Use `isSteamRunningOnSteamDeck()` to enable handheld optimizations
+   - Use `isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck` to enable handheld optimizations (requires SDK 1.65+)
    - Consider 40Hz framerate for better battery life
    - Enable touch/trackpad controls
 
@@ -1086,7 +1140,7 @@ utilsExample();
 // Most functions return sensible defaults on error
 const country = steam.utils.getIPCountry();  // Empty string on error
 const battery = steam.utils.getCurrentBatteryPower();  // 255 (AC) on error
-const isSteamDeck = steam.utils.isSteamRunningOnSteamDeck();  // false on error
+const isSteamDeck = steam.utils.isRunningOnSteamHardware() === ESteamHardwareType.SteamDeck;  // false on error or pre-1.65 SDK
 
 // Image loading returns null on error
 const image = steam.utils.getImageRGBA(avatarHandle);
@@ -1171,7 +1225,9 @@ npm run test:utils:js
 - `SteamAPI_ISteamUtils_GetServerRealTime()`
 - `SteamAPI_ISteamUtils_GetSteamUILanguage()`
 - `SteamAPI_ISteamUtils_GetConnectedUniverse()`
-- `SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck()`
+- `SteamAPI_ISteamUtils_IsRunningOnSteamHardware()` (SDK 1.65+)
+- `SteamAPI_ISteamUtils_IsRunningUnderProton()` (SDK 1.65+)
+- `SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig()` (SDK 1.65+)
 - `SteamAPI_ISteamUtils_IsSteamInBigPictureMode()`
 - `SteamAPI_ISteamUtils_IsVRHeadsetStreamingEnabled()`
 - `SteamAPI_ISteamUtils_SetVRHeadsetStreamingEnabled()`

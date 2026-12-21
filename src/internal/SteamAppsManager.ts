@@ -27,6 +27,7 @@ import type {
   AppOwnershipInfo,
   AppBuildInfo
 } from '../types';
+import { EGamePerformanceSetting } from '../types';
 
 /**
  * Manages Steam Apps/DLC functionality
@@ -1059,6 +1060,66 @@ export class SteamAppsManager {
     } catch (error) {
       SteamLogger.error('[Steamworks] Error marking content corrupt:', error);
       return false;
+    }
+  }
+
+  // ========================================
+  // Performance Telemetry (SDK 1.65+)
+  // ========================================
+
+  /**
+   * Reports the game's current render resolution to Steam (SDK 1.65+)
+   *
+   * Steam folds this into anonymous framerate stats if the player has
+   * opted in, helping Valve understand how games are actually configured
+   * across different hardware (especially Steam Deck/Frame/Machine). Only
+   * call this when the resolution actually changes.
+   *
+   * @param width - Render width in pixels
+   * @param height - Render height in pixels
+   *
+   * @remarks
+   * No-op (logged, not thrown) if the loaded SDK predates 1.65.
+   *
+   * @example
+   * ```typescript
+   * steam.apps.setGameRenderResolution(1280, 800); // changed resolution
+   * ```
+   */
+  setGameRenderResolution(width: number, height: number): void {
+    try {
+      const apps = this.getSteamApps();
+      if (!apps) return;
+      this.libraryLoader.SteamAPI_ISteamApps_SetGameRenderResolution(apps, width, height);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Failed to set game render resolution (requires SDK 1.65+):', error);
+    }
+  }
+
+  /**
+   * Reports the player's current graphics/performance preset to Steam (SDK 1.65+)
+   *
+   * Steam folds this into anonymous framerate stats if the player has
+   * opted in. Only call this when the value actually changes, and only if
+   * your privacy policy and Steam opt-in story allow it.
+   *
+   * @param setting - The active preset
+   *
+   * @remarks
+   * No-op (logged, not thrown) if the loaded SDK predates 1.65.
+   *
+   * @example
+   * ```typescript
+   * steam.apps.setGamePerformanceSetting(EGamePerformanceSetting.High);
+   * ```
+   */
+  setGamePerformanceSetting(setting: EGamePerformanceSetting): void {
+    try {
+      const apps = this.getSteamApps();
+      if (!apps) return;
+      this.libraryLoader.SteamAPI_ISteamApps_SetGamePerformanceSetting(apps, setting);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Failed to set game performance setting (requires SDK 1.65+):', error);
     }
   }
 }

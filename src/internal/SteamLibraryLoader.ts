@@ -228,7 +228,13 @@ export class SteamLibraryLoader {
   public SteamAPI_ISteamUtils_GetConnectedUniverse!: KoffiFunction;
   
   // Steam Deck / Device detection
-  public SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck!: KoffiFunction;
+  // SDK 1.65+ only -- replaces the old SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck,
+  // whose export is gone entirely from 1.65 redistributables (not just
+  // deprecated in the header) -- confirmed directly against the real binary,
+  // both macOS and Linux. Not supported on pre-1.65 SDKs.
+  public SteamAPI_ISteamUtils_IsRunningOnSteamHardware!: KoffiFunction;
+  public SteamAPI_ISteamUtils_IsRunningUnderProton!: KoffiFunction;
+  public SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig!: KoffiFunction;
   public SteamAPI_ISteamUtils_IsSteamInBigPictureMode!: KoffiFunction;
   public SteamAPI_ISteamUtils_IsVRHeadsetStreamingEnabled!: KoffiFunction;
   public SteamAPI_ISteamUtils_SetVRHeadsetStreamingEnabled!: KoffiFunction;
@@ -637,6 +643,10 @@ export class SteamLibraryLoader {
   public SteamAPI_ISteamApps_MarkContentCorrupt!: KoffiFunction;
   public SteamAPI_ISteamApps_GetFileDetails!: KoffiFunction;
 
+  // Performance/rendering telemetry (SDK 1.65+)
+  public SteamAPI_ISteamApps_SetGameRenderResolution!: KoffiFunction;
+  public SteamAPI_ISteamApps_SetGamePerformanceSetting!: KoffiFunction;
+
   // ========================================
   // ISteamMatchmaking Functions (Lobbies)
   // ========================================
@@ -1016,7 +1026,11 @@ export class SteamLibraryLoader {
     this.SteamAPI_ISteamUtils_GetConnectedUniverse = lf('SteamAPI_ISteamUtils_GetConnectedUniverse', 'int', ['void*']);
     
     // Steam Deck / Device detection
-    this.SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck = lf('SteamAPI_ISteamUtils_IsSteamRunningOnSteamDeck', 'bool', ['void*']);
+    // Returns ESteamHardwareType (int32): 0 none, 1 Steam Deck, 2 Steam Machine, 3 Steam Frame.
+    this.SteamAPI_ISteamUtils_IsRunningOnSteamHardware = lf('SteamAPI_ISteamUtils_IsRunningOnSteamHardware', 'int32', ['void*']);
+    this.SteamAPI_ISteamUtils_IsRunningUnderProton = lf('SteamAPI_ISteamUtils_IsRunningUnderProton', 'bool', ['void*']);
+    // Returns ESteamHardwareDefaultConfig (int32): 0 none, 1-4 low/medium/high/max, 5-7 device-specific.
+    this.SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig = lf('SteamAPI_ISteamUtils_GetSteamHardwareDefaultConfig', 'int32', ['void*']);
     this.SteamAPI_ISteamUtils_IsSteamInBigPictureMode = lf('SteamAPI_ISteamUtils_IsSteamInBigPictureMode', 'bool', ['void*']);
     this.SteamAPI_ISteamUtils_IsVRHeadsetStreamingEnabled = lf('SteamAPI_ISteamUtils_IsVRHeadsetStreamingEnabled', 'bool', ['void*']);
     this.SteamAPI_ISteamUtils_SetVRHeadsetStreamingEnabled = lf('SteamAPI_ISteamUtils_SetVRHeadsetStreamingEnabled', 'void', ['void*', 'bool']);
@@ -1435,6 +1449,9 @@ export class SteamLibraryLoader {
     // Misc
     this.SteamAPI_ISteamApps_MarkContentCorrupt = lf('SteamAPI_ISteamApps_MarkContentCorrupt', 'bool', ['void*', 'bool']);
     this.SteamAPI_ISteamApps_GetFileDetails = lf('SteamAPI_ISteamApps_GetFileDetails', 'uint64', ['void*', 'str']);
+    this.SteamAPI_ISteamApps_SetGameRenderResolution = lf('SteamAPI_ISteamApps_SetGameRenderResolution', 'void', ['void*', 'uint32', 'uint32']);
+    // EGamePerformanceSetting (int32): 0 not set, 1-3 low/medium/high, 4 ultra, 5 custom.
+    this.SteamAPI_ISteamApps_SetGamePerformanceSetting = lf('SteamAPI_ISteamApps_SetGamePerformanceSetting', 'void', ['void*', 'int32']);
     
     // ========================================
     // ISteamMatchmaking Functions (Lobbies)

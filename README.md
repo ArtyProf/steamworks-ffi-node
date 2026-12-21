@@ -5,7 +5,7 @@
 
 # steamworks-ffi-node - Steamworks SDK Integration for Node.js applications
 
-A TypeScript/JavaScript wrapper for the Steamworks SDK using Koffi FFI, designed for Node.js and Electron applications with **Steamworks SDK v1.64 integration**.
+A TypeScript/JavaScript wrapper for the Steamworks SDK using Koffi FFI, designed for Node.js and Electron applications with **Steamworks SDK v1.65 integration**.
 
 <p align="center">
   <img src="assets/logo.jpeg" alt="Steamworks FFI Node" width="600">
@@ -32,7 +32,7 @@ A TypeScript/JavaScript wrapper for the Steamworks SDK using Koffi FFI, designed
 
 > ✅ **No C++ Compilation Required**: Uses Koffi FFI for seamless installation without Visual Studio Build Tools!
 
-> ⚡ **Steamworks SDK v1.64**: Latest SDK with Linux ARM64, Android ARM64, and Lenovo Legion Go controller support!
+> ⚡ **Steamworks SDK v1.65**: Dynamic interface-version resolution (no hardcoded version pinning), Steam hardware/Proton detection, and game performance telemetry — plus Linux ARM64, Android ARM64, and Lenovo Legion Go controller support from earlier SDKs!
 
 > 📦 **16 Complete API Managers**: 100% coverage of achievements, stats, leaderboards, friends, workshop, networking, and more - see [full documentation](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/README.md)!
 
@@ -127,7 +127,7 @@ A TypeScript/JavaScript wrapper for the Steamworks SDK using Koffi FFI, designed
   - ✅ Member management (list, limit, ownership transfer)
   - ✅ Lobby chat (send/receive messages)
   - ✅ Game server association
-- **Utils API**: Complete Steam utilities and system information (29 functions)
+- **Utils API**: Complete Steam utilities and system information (31 functions)
   - ✅ System information (battery level, IP country, server time)
   - ✅ Steam Deck and Big Picture mode detection
   - ✅ Overlay notification positioning
@@ -619,7 +619,7 @@ Complete documentation for all APIs is available in the [docs folder](https://gi
 - **[Apps Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/APPS_MANAGER.md)** - DLC and app ownership (28 functions)
 - **[Screenshot Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/SCREENSHOT_MANAGER.md)** - Steam Screenshots integration (9 functions)
 - **[Matchmaking Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/MATCHMAKING_MANAGER.md)** - Multiplayer lobby matchmaking (30+ functions) ⚠️ _Requires two Steam accounts_
-- **[Utils Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/UTILS_MANAGER.md)** - System info, Steam Deck detection, image loading (29 functions)
+- **[Utils Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/UTILS_MANAGER.md)** - System info, Steam Deck detection, image loading (31 functions)
 - **[Networking Utils Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/NETWORKING_UTILS_MANAGER.md)** - Ping location, relay network, data centers (15 functions)
 - **[Networking Sockets Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/NETWORKING_SOCKETS_MANAGER.md)** - P2P connections, reliable messaging (34 functions) ⚠️ _Requires two Steam accounts_
 - **[User Manager](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/USER_MANAGER.md)** - User authentication, security, voice chat (28 functions)
@@ -741,7 +741,7 @@ npx steamworks-fetch-universal-koffi
 - ✅ **Linux ARM64**: libsteam_api.so (SDK 1.63+)
 - ✅ **Android ARM64**: libsteam_api.so (SDK 1.63+)
 
-**Steamworks SDK Version**: v1.64 (Latest)
+**Steamworks SDK Version**: v1.65 (Latest) — interface accessors are resolved dynamically, so older SDKs remain compatible; SDK 1.65-only functions safely no-op on earlier SDKs.
 
 _Note: You must download and install the SDK redistributables separately as described in the Setup section above._
 

@@ -6,6 +6,7 @@
  */
 
 import SteamworksSDK from '../../src';
+import { EGamePerformanceSetting } from '../../src';
 
 // Test configuration
 const APP_ID = 480; // Spacewar (Valve's test app)
@@ -213,13 +214,36 @@ const cmdLine = steam.apps.getLaunchCommandLine();
 console.log(`Command Line: ${cmdLine || '(empty)'}`);
 
 // ========================================
+// Test Performance Telemetry (SDK 1.65+)
+// ========================================
+console.log('\n' + '-'.repeat(60));
+console.log('PERFORMANCE TELEMETRY (SDK 1.65+)');
+console.log('-'.repeat(60));
+
+console.log('\n--- Set Game Render Resolution ---');
+try {
+  steam.apps.setGameRenderResolution(1920, 1080);
+  console.log('✅ setGameRenderResolution(1920, 1080) sent (no-op + logged error on pre-1.65 SDKs)');
+} catch (error) {
+  console.log(`❌ setGameRenderResolution threw unexpectedly: ${(error as Error).message}`);
+}
+
+console.log('\n--- Set Game Performance Setting ---');
+try {
+  steam.apps.setGamePerformanceSetting(EGamePerformanceSetting.High);
+  console.log('✅ setGamePerformanceSetting(High) sent (no-op + logged error on pre-1.65 SDKs)');
+} catch (error) {
+  console.log(`❌ setGamePerformanceSetting threw unexpectedly: ${(error as Error).message}`);
+}
+
+// ========================================
 // Summary
 // ========================================
 console.log('\n' + '='.repeat(60));
 console.log('TEST SUMMARY');
 console.log('='.repeat(60));
 
-const functionsTestedCount = 28;
+const functionsTestedCount = 30;
 console.log(`\n✓ Tested ${functionsTestedCount} Apps Manager functions`);
 
 console.log('\nFunctions tested:');
@@ -235,6 +259,7 @@ console.log('        getEarliestPurchaseUnixTime, getAppInstallDir, getAppOwner,
 console.log('        getAppBuildId, getInstalledDepots, getBuildInfo');
 console.log('  Beta: getCurrentBetaName, getNumBetas, getBetaInfo, getAllBetas');
 console.log('  Launch: getLaunchQueryParam, getLaunchCommandLine');
+console.log('  Performance (SDK 1.65+): setGameRenderResolution, setGamePerformanceSetting');
 console.log('\nFunctions NOT tested (unsafe or require restart):');
 console.log('  installDLC, uninstallDLC, setActiveBeta, markContentCorrupt');
 

@@ -166,3 +166,40 @@ export interface CheckAppState {
   /** Percentage of update/install complete (0-100) */
   percentComplete: number;
 }
+
+// ========================================
+// Steam Hardware Detection (SDK 1.65+)
+// ========================================
+
+/**
+ * Which Steam hardware device the game is running on, if any.
+ *
+ * Returned by `isRunningOnSteamHardware()`. Per Valve's docs, use this for
+ * analytics/diagnostics, not to gate functionality.
+ */
+export enum ESteamHardwareType {
+  /** Not running on a Steam hardware device */
+  None = 0,
+  SteamDeck = 1,
+  SteamMachine = 2,
+  SteamFrame = 3,
+}
+
+/**
+ * Suggested default graphics/performance preset for the current device.
+ *
+ * Returned by `getSteamHardwareDefaultConfig()`. Device-specific values
+ * (SteamDeck/SteamMachine/SteamFrame) should map to a tuned configuration for
+ * that device; the general Low–Max values should map to one of the game's
+ * own user-selectable presets.
+ */
+export enum ESteamHardwareDefaultConfig {
+  None = 0,
+  Low = 1,
+  Medium = 2,
+  High = 3,
+  Max = 4,
+  SteamDeck = 5,
+  SteamMachine = 6,
+  SteamFrame = 7,
+}
