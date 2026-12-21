@@ -489,13 +489,56 @@ export class SteamLibraryLoader {
   
   // Query options
   public SteamAPI_ISteamUGC_SetSearchText!: KoffiFunction;
-  
+
+  // Query filters
+  public SteamAPI_ISteamUGC_AddRequiredTag!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddExcludedTag!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddRequiredTagGroup!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddRequiredKeyValueTag!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetMatchAnyTag!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetCloudFileNameFilter!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetTimeCreatedDateRange!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetTimeUpdatedDateRange!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetRankedByTrendDays!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnOnlyIDs!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnKeyValueTags!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnLongDescription!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnMetadata!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnChildren!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnAdditionalPreviews!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetReturnTotalOnly!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetLanguage!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetAllowCachedResponse!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetAdminQuery!: KoffiFunction;
+
+  // Item update/content
+  public SteamAPI_ISteamUGC_SetItemMetadata!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddItemPreviewFile!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddItemPreviewVideo!: KoffiFunction;
+  public SteamAPI_ISteamUGC_UpdateItemPreviewFile!: KoffiFunction;
+  public SteamAPI_ISteamUGC_UpdateItemPreviewVideo!: KoffiFunction;
+  public SteamAPI_ISteamUGC_RemoveItemPreview!: KoffiFunction;
+  public SteamAPI_ISteamUGC_AddItemKeyValueTag!: KoffiFunction;
+  public SteamAPI_ISteamUGC_RemoveItemKeyValueTags!: KoffiFunction;
+  public SteamAPI_ISteamUGC_RemoveAllItemKeyValueTags!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetAllowLegacyUpload!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetItemUpdateLanguage!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetRequiredGameVersions!: KoffiFunction;
+
+  // Subscription and download management
+  public SteamAPI_ISteamUGC_SuspendDownloads!: KoffiFunction;
+  public SteamAPI_ISteamUGC_GetDownloadedItems!: KoffiFunction;
+  public SteamAPI_ISteamUGC_GetNumDownloadedItems!: KoffiFunction;
+  public SteamAPI_ISteamUGC_MarkDownloadedItemAsUnused!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetItemsDisabledLocally!: KoffiFunction;
+  public SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder!: KoffiFunction;
+
   // Voting and favorites
   public SteamAPI_ISteamUGC_SetUserItemVote!: KoffiFunction;
   public SteamAPI_ISteamUGC_GetUserItemVote!: KoffiFunction;
   public SteamAPI_ISteamUGC_AddItemToFavorites!: KoffiFunction;
   public SteamAPI_ISteamUGC_RemoveItemFromFavorites!: KoffiFunction;
-  
+
   // Deletion
   public SteamAPI_ISteamUGC_DeleteItem!: KoffiFunction;
 
@@ -1267,7 +1310,51 @@ export class SteamLibraryLoader {
     
     // Query options
     this.SteamAPI_ISteamUGC_SetSearchText = lf('SteamAPI_ISteamUGC_SetSearchText', 'bool', ['void*', 'uint64', 'string']);
-    
+
+    // Query filters
+    this.SteamAPI_ISteamUGC_AddRequiredTag = lf('SteamAPI_ISteamUGC_AddRequiredTag', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_AddExcludedTag = lf('SteamAPI_ISteamUGC_AddExcludedTag', 'bool', ['void*', 'uint64', 'str']);
+    // SteamParamStringArray_t* is passed as a raw void* (manually built buffer), same as SetItemTags
+    this.SteamAPI_ISteamUGC_AddRequiredTagGroup = lf('SteamAPI_ISteamUGC_AddRequiredTagGroup', 'bool', ['void*', 'uint64', 'void*']);
+    this.SteamAPI_ISteamUGC_AddRequiredKeyValueTag = lf('SteamAPI_ISteamUGC_AddRequiredKeyValueTag', 'bool', ['void*', 'uint64', 'str', 'str']);
+    this.SteamAPI_ISteamUGC_SetMatchAnyTag = lf('SteamAPI_ISteamUGC_SetMatchAnyTag', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetCloudFileNameFilter = lf('SteamAPI_ISteamUGC_SetCloudFileNameFilter', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_SetTimeCreatedDateRange = lf('SteamAPI_ISteamUGC_SetTimeCreatedDateRange', 'bool', ['void*', 'uint64', 'uint32', 'uint32']);
+    this.SteamAPI_ISteamUGC_SetTimeUpdatedDateRange = lf('SteamAPI_ISteamUGC_SetTimeUpdatedDateRange', 'bool', ['void*', 'uint64', 'uint32', 'uint32']);
+    this.SteamAPI_ISteamUGC_SetRankedByTrendDays = lf('SteamAPI_ISteamUGC_SetRankedByTrendDays', 'bool', ['void*', 'uint64', 'uint32']);
+    this.SteamAPI_ISteamUGC_SetReturnOnlyIDs = lf('SteamAPI_ISteamUGC_SetReturnOnlyIDs', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnKeyValueTags = lf('SteamAPI_ISteamUGC_SetReturnKeyValueTags', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnLongDescription = lf('SteamAPI_ISteamUGC_SetReturnLongDescription', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnMetadata = lf('SteamAPI_ISteamUGC_SetReturnMetadata', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnChildren = lf('SteamAPI_ISteamUGC_SetReturnChildren', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnAdditionalPreviews = lf('SteamAPI_ISteamUGC_SetReturnAdditionalPreviews', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetReturnTotalOnly = lf('SteamAPI_ISteamUGC_SetReturnTotalOnly', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetLanguage = lf('SteamAPI_ISteamUGC_SetLanguage', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_SetAllowCachedResponse = lf('SteamAPI_ISteamUGC_SetAllowCachedResponse', 'bool', ['void*', 'uint64', 'uint32']);
+    this.SteamAPI_ISteamUGC_SetAdminQuery = lf('SteamAPI_ISteamUGC_SetAdminQuery', 'bool', ['void*', 'uint64', 'bool']);
+
+    // Item update/content
+    this.SteamAPI_ISteamUGC_SetItemMetadata = lf('SteamAPI_ISteamUGC_SetItemMetadata', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_AddItemPreviewFile = lf('SteamAPI_ISteamUGC_AddItemPreviewFile', 'bool', ['void*', 'uint64', 'str', 'int']);
+    this.SteamAPI_ISteamUGC_AddItemPreviewVideo = lf('SteamAPI_ISteamUGC_AddItemPreviewVideo', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_UpdateItemPreviewFile = lf('SteamAPI_ISteamUGC_UpdateItemPreviewFile', 'bool', ['void*', 'uint64', 'uint32', 'str']);
+    this.SteamAPI_ISteamUGC_UpdateItemPreviewVideo = lf('SteamAPI_ISteamUGC_UpdateItemPreviewVideo', 'bool', ['void*', 'uint64', 'uint32', 'str']);
+    this.SteamAPI_ISteamUGC_RemoveItemPreview = lf('SteamAPI_ISteamUGC_RemoveItemPreview', 'bool', ['void*', 'uint64', 'uint32']);
+    this.SteamAPI_ISteamUGC_AddItemKeyValueTag = lf('SteamAPI_ISteamUGC_AddItemKeyValueTag', 'bool', ['void*', 'uint64', 'str', 'str']);
+    this.SteamAPI_ISteamUGC_RemoveItemKeyValueTags = lf('SteamAPI_ISteamUGC_RemoveItemKeyValueTags', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_RemoveAllItemKeyValueTags = lf('SteamAPI_ISteamUGC_RemoveAllItemKeyValueTags', 'bool', ['void*', 'uint64']);
+    this.SteamAPI_ISteamUGC_SetAllowLegacyUpload = lf('SteamAPI_ISteamUGC_SetAllowLegacyUpload', 'bool', ['void*', 'uint64', 'bool']);
+    this.SteamAPI_ISteamUGC_SetItemUpdateLanguage = lf('SteamAPI_ISteamUGC_SetItemUpdateLanguage', 'bool', ['void*', 'uint64', 'str']);
+    this.SteamAPI_ISteamUGC_SetRequiredGameVersions = lf('SteamAPI_ISteamUGC_SetRequiredGameVersions', 'bool', ['void*', 'uint64', 'str', 'str']);
+
+    // Subscription and download management
+    this.SteamAPI_ISteamUGC_SuspendDownloads = lf('SteamAPI_ISteamUGC_SuspendDownloads', 'void', ['void*', 'bool']);
+    this.SteamAPI_ISteamUGC_GetDownloadedItems = lf('SteamAPI_ISteamUGC_GetDownloadedItems', 'uint32', ['void*', 'uint64*', 'uint32']);
+    this.SteamAPI_ISteamUGC_GetNumDownloadedItems = lf('SteamAPI_ISteamUGC_GetNumDownloadedItems', 'uint32', ['void*']);
+    this.SteamAPI_ISteamUGC_MarkDownloadedItemAsUnused = lf('SteamAPI_ISteamUGC_MarkDownloadedItemAsUnused', 'bool', ['void*', 'uint64']);
+    this.SteamAPI_ISteamUGC_SetItemsDisabledLocally = lf('SteamAPI_ISteamUGC_SetItemsDisabledLocally', 'bool', ['void*', 'uint64*', 'uint32', 'bool']);
+    this.SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder = lf('SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder', 'bool', ['void*', 'uint64*', 'uint32']);
+
     // Subscription operations
     this.SteamAPI_ISteamUGC_SubscribeItem = lf('SteamAPI_ISteamUGC_SubscribeItem', 'uint64', ['void*', 'uint64']);
     this.SteamAPI_ISteamUGC_UnsubscribeItem = lf('SteamAPI_ISteamUGC_UnsubscribeItem', 'uint64', ['void*', 'uint64']);

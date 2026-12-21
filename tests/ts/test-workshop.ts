@@ -318,6 +318,60 @@ async function testCompleteWorkshopLifecycle(): Promise<void> {
     console.log();
 
     // ============================================================
+    // STEP 4d: ITEM UPDATE - CONTENT & PREVIEWS
+    // ============================================================
+    console.log('📋 STEP 4d: Item Update - Content & Previews');
+    console.log('=============================================');
+
+    const contentHandle = steam.workshop.startItemUpdate(TEST_APP_ID, createdItemId);
+    if (contentHandle !== BigInt(0)) {
+      const metadataSet = steam.workshop.setItemMetadata(contentHandle, JSON.stringify({ testRun: new Date().toISOString() }));
+      console.log(`   ${metadataSet ? '✅' : '❌'} setItemMetadata`);
+
+      const languageSet = steam.workshop.setItemUpdateLanguage(contentHandle, 'english');
+      console.log(`   ${languageSet ? '✅' : '❌'} setItemUpdateLanguage`);
+
+      const versionsSet = steam.workshop.setRequiredGameVersions(contentHandle, '', '');
+      console.log(`   ${versionsSet ? '✅' : '❌'} setRequiredGameVersions`);
+
+      const previewFileAdded = steam.workshop.addItemPreviewFile(contentHandle, testContent.previewPath);
+      console.log(`   ${previewFileAdded ? '✅' : '❌'} addItemPreviewFile`);
+
+      const previewVideoAdded = steam.workshop.addItemPreviewVideo(contentHandle, 'dQw4w9WgXcQ');
+      console.log(`   ${previewVideoAdded ? '✅' : '❌'} addItemPreviewVideo`);
+
+      const previewFileUpdated = steam.workshop.updateItemPreviewFile(contentHandle, 0, testContent.previewPath);
+      console.log(`   ${previewFileUpdated ? '✅' : '❌'} updateItemPreviewFile`);
+
+      const previewVideoUpdated = steam.workshop.updateItemPreviewVideo(contentHandle, 1, 'dQw4w9WgXcQ');
+      console.log(`   ${previewVideoUpdated ? '✅' : '❌'} updateItemPreviewVideo`);
+
+      const previewRemoved = steam.workshop.removeItemPreview(contentHandle, 1);
+      console.log(`   ${previewRemoved ? '✅' : '❌'} removeItemPreview`);
+
+      const kvAdded1 = steam.workshop.addItemKeyValueTag(contentHandle, 'difficulty', 'hard');
+      const kvAdded2 = steam.workshop.addItemKeyValueTag(contentHandle, 'difficulty', 'easy');
+      console.log(`   ${kvAdded1 && kvAdded2 ? '✅' : '❌'} addItemKeyValueTag (x2, same key)`);
+
+      const kvRemoved = steam.workshop.removeItemKeyValueTags(contentHandle, 'difficulty');
+      console.log(`   ${kvRemoved ? '✅' : '❌'} removeItemKeyValueTags`);
+
+      const kvAdded3 = steam.workshop.addItemKeyValueTag(contentHandle, 'mode', 'pvp');
+      const kvAllRemoved = kvAdded3 && steam.workshop.removeAllItemKeyValueTags(contentHandle);
+      console.log(`   ${kvAllRemoved ? '✅' : '❌'} removeAllItemKeyValueTags`);
+
+      const legacyUploadSet = steam.workshop.setAllowLegacyUpload(contentHandle, false);
+      console.log(`   ${legacyUploadSet ? '✅' : '❌'} setAllowLegacyUpload`);
+
+      console.log('   📤 Submitting content/preview update...');
+      const contentSubmitted = await steam.workshop.submitItemUpdate(contentHandle, 'Test: content/preview/metadata functions');
+      console.log(`   ${contentSubmitted ? '✅' : '❌'} Update submitted`);
+    } else {
+      console.log('   ⚠️  Could not start update handle for content/preview test');
+    }
+    console.log();
+
+    // ============================================================
     // STEP 5: QUERY AND VERIFY ITEM
     // ============================================================
     console.log('📋 STEP 5: Query and Verify Item');
@@ -456,6 +510,101 @@ async function testCompleteWorkshopLifecycle(): Promise<void> {
     }
 
     // ============================================================
+    // STEP 5c: QUERY FILTERS
+    // ============================================================
+    console.log('\n📋 STEP 5c: Query Filters');
+    console.log('=========================');
+
+    const filterQuery = steam.workshop.createQueryAllUGCRequest(
+      EUGCQuery.RankedByPublicationDate,
+      EUGCMatchingUGCType.Items,
+      TEST_APP_ID,
+      TEST_APP_ID,
+      1
+    );
+
+    if (filterQuery !== BigInt(0)) {
+      console.log('\n🔧 Applying query filters (all should return true)...');
+      // setCloudFileNameFilter and setRankedByTrendDays are deliberately NOT tested
+      // here — per isteamugc.h, SetCloudFileNameFilter is "Options only for querying
+      // user UGC" (this is an all-UGC query) and SetRankedByTrendDays only applies
+      // to EUGCQuery.RankedByTrend (this query uses RankedByPublicationDate). Both
+      // are covered correctly below, against a query that actually satisfies them.
+      const filterResults: Record<string, boolean> = {
+        addRequiredTag: steam.workshop.addRequiredTag(filterQuery, 'test'),
+        addExcludedTag: steam.workshop.addExcludedTag(filterQuery, 'banned-tag'),
+        addRequiredTagGroup: steam.workshop.addRequiredTagGroup(filterQuery, ['test', 'automated']),
+        addRequiredKeyValueTag: steam.workshop.addRequiredKeyValueTag(filterQuery, 'testKey', 'testValue'),
+        setMatchAnyTag: steam.workshop.setMatchAnyTag(filterQuery, true),
+        setTimeCreatedDateRange: steam.workshop.setTimeCreatedDateRange(filterQuery, 0, Math.floor(Date.now() / 1000)),
+        setTimeUpdatedDateRange: steam.workshop.setTimeUpdatedDateRange(filterQuery, 0, Math.floor(Date.now() / 1000)),
+        setReturnOnlyIDs: steam.workshop.setReturnOnlyIDs(filterQuery, false),
+        setReturnKeyValueTags: steam.workshop.setReturnKeyValueTags(filterQuery, true),
+        setReturnLongDescription: steam.workshop.setReturnLongDescription(filterQuery, true),
+        setReturnMetadata: steam.workshop.setReturnMetadata(filterQuery, true),
+        setReturnChildren: steam.workshop.setReturnChildren(filterQuery, true),
+        setReturnAdditionalPreviews: steam.workshop.setReturnAdditionalPreviews(filterQuery, true),
+        setReturnTotalOnly: steam.workshop.setReturnTotalOnly(filterQuery, false),
+        setLanguage: steam.workshop.setLanguage(filterQuery, 'english'),
+        setAllowCachedResponse: steam.workshop.setAllowCachedResponse(filterQuery, 300),
+        setAdminQuery: steam.workshop.setAdminQuery(filterQuery, false),
+      };
+
+      for (const [name, result] of Object.entries(filterResults)) {
+        console.log(`   ${result ? '✅' : '❌'} ${name}: ${result}`);
+      }
+
+      console.log('\n🔍 Sending filtered query...');
+      const filterQueryResult = await steam.workshop.sendQueryUGCRequest(filterQuery);
+      if (filterQueryResult) {
+        console.log(`✅ Filtered query completed: ${filterQueryResult.numResults} results (${filterQueryResult.totalResults} total)`);
+      } else {
+        console.log('ℹ️  Filtered query returned no results (expected — filters are intentionally restrictive for this test)');
+      }
+
+      steam.workshop.releaseQueryUGCRequest(filterQuery);
+      console.log('✅ Filter query handle released');
+    } else {
+      console.log('❌ Failed to create query for filter testing');
+    }
+
+    // setCloudFileNameFilter requires a USER UGC query handle (per isteamugc.h)
+    console.log('\n🔧 Testing setCloudFileNameFilter (requires a user UGC query)...');
+    const cloudFilterQuery = steam.workshop.createQueryUserUGCRequest(
+      accountId,
+      EUserUGCList.Published,
+      EUGCMatchingUGCType.Items,
+      EUserUGCListSortOrder.CreationOrderDesc,
+      TEST_APP_ID,
+      TEST_APP_ID,
+      1
+    );
+    if (cloudFilterQuery !== BigInt(0)) {
+      const cloudFilterSet = steam.workshop.setCloudFileNameFilter(cloudFilterQuery, 'test-mod.txt');
+      console.log(`   ${cloudFilterSet ? '✅' : '❌'} setCloudFileNameFilter: ${cloudFilterSet}`);
+      steam.workshop.releaseQueryUGCRequest(cloudFilterQuery);
+    } else {
+      console.log('   ❌ Failed to create user UGC query for setCloudFileNameFilter test');
+    }
+
+    // setRankedByTrendDays only applies to an EUGCQuery.RankedByTrend query (per isteamugc.h)
+    console.log('\n🔧 Testing setRankedByTrendDays (requires EUGCQuery.RankedByTrend)...');
+    const trendQuery = steam.workshop.createQueryAllUGCRequest(
+      EUGCQuery.RankedByTrend,
+      EUGCMatchingUGCType.Items,
+      TEST_APP_ID,
+      TEST_APP_ID,
+      1
+    );
+    if (trendQuery !== BigInt(0)) {
+      const trendDaysSet = steam.workshop.setRankedByTrendDays(trendQuery, 7);
+      console.log(`   ${trendDaysSet ? '✅' : '❌'} setRankedByTrendDays: ${trendDaysSet}`);
+      steam.workshop.releaseQueryUGCRequest(trendQuery);
+    } else {
+      console.log('   ❌ Failed to create RankedByTrend query for setRankedByTrendDays test');
+    }
+
+    // ============================================================
     // STEP 6: SUBSCRIPTION MANAGEMENT
     // ============================================================
     console.log('\n📋 STEP 6: Subscription Management');
@@ -478,23 +627,71 @@ async function testCompleteWorkshopLifecycle(): Promise<void> {
     }
     
     await sleep(1000);
-    
+
+    // ============================================================
+    // STEP 6b: SUBSCRIPTION & DOWNLOAD MANAGEMENT
+    // ============================================================
+    console.log('\n📋 STEP 6b: Subscription & Download Management');
+    console.log('================================================');
+
+    console.log('\n⏸️  Suspending downloads...');
+    steam.workshop.suspendDownloads(true);
+    console.log('✅ suspendDownloads(true) called');
+
+    console.log('▶️  Resuming downloads...');
+    steam.workshop.suspendDownloads(false);
+    console.log('✅ suspendDownloads(false) called');
+
+    const numDownloaded = steam.workshop.getNumDownloadedItems();
+    console.log(`\n📦 getNumDownloadedItems: ${numDownloaded}`);
+
+    const downloadedItems = steam.workshop.getDownloadedItems();
+    console.log(`📦 getDownloadedItems: ${downloadedItems.length} item(s) returned`);
+
+    if (downloadedItems.length > 0) {
+      const markedUnused = steam.workshop.markDownloadedItemAsUnused(downloadedItems[0]);
+      console.log(`   ${markedUnused ? '✅' : 'ℹ️ '} markDownloadedItemAsUnused(${downloadedItems[0]}): ${markedUnused}`);
+    } else {
+      console.log('   ℹ️  No downloaded items to test markDownloadedItemAsUnused with');
+    }
+
+    console.log('\n🔕 Disabling item locally...');
+    const disabledLocally = steam.workshop.setItemsDisabledLocally([createdItemId], true);
+    console.log(`   ${disabledLocally ? '✅' : '❌'} setItemsDisabledLocally(true): ${disabledLocally}`);
+
+    console.log('🔔 Re-enabling item locally...');
+    const reenabledLocally = steam.workshop.setItemsDisabledLocally([createdItemId], false);
+    console.log(`   ${reenabledLocally ? '✅' : '❌'} setItemsDisabledLocally(false): ${reenabledLocally}`);
+
+    console.log('\n📑 Setting subscriptions load order...');
+    const loadOrderSet = steam.workshop.setSubscriptionsLoadOrder(allSubs.length > 0 ? allSubs : [createdItemId]);
+    console.log(`   ${loadOrderSet ? '✅' : '❌'} setSubscriptionsLoadOrder: ${loadOrderSet}`);
+
+    await sleep(1000);
+
     // Download the item
     console.log('\n⬇️  Downloading item...');
     const downloadStarted = steam.workshop.downloadItem(createdItemId, true);
     if (downloadStarted) {
       console.log('✅ Download started');
       
-      // Monitor download progress
+      // Monitor download progress. getItemDownloadInfo() can legitimately return a
+      // non-null 0/0 result when nothing is pending — EItemState.Downloading /
+      // DownloadPending clearing is the real completion signal, not a null return.
       for (let i = 0; i < 10; i++) {
         steam.runCallbacks();
         await sleep(500);
+
+        const state = steam.workshop.getItemState(createdItemId);
+        const stillPending = state & (EItemState.Downloading | EItemState.DownloadPending);
+        if (!stillPending) {
+          console.log('   ℹ️  Download complete (EItemState.Downloading/DownloadPending cleared)');
+          break;
+        }
+
         const downloadInfo = steam.workshop.getItemDownloadInfo(createdItemId);
         if (downloadInfo) {
           console.log(`   Progress: ${downloadInfo.percentComplete.toFixed(1)}% (${downloadInfo.bytesDownloaded}/${downloadInfo.bytesTotal} bytes)`);
-        } else {
-          console.log('   ℹ️  Download complete or not active');
-          break;
         }
       }
     } else {
@@ -606,10 +803,12 @@ async function testCompleteWorkshopLifecycle(): Promise<void> {
     console.log('  4. ✅ Item updated with properties, tags, and content');
     console.log('  4b.✅ setItemTags round-trip tested (set / replace / clear / restore)');
     console.log('  4c.✅ Content descriptors round-trip tested (add / remove)');
+    console.log('  4d.✅ Item update content/previews tested (metadata, previews, key-value tags, game versions)');
     console.log('  5. ✅ Item queried and verified (incl. content descriptors per result)');
-    console.log('  5b.✅ getUserContentDescriptorPreferences() called');
-    console.log('  5c.✅ createQueryAllUGCRequest() tested (top public items, RankedByVote)');
+    console.log('  5b.✅ getUserContentDescriptorPreferences() called; createQueryAllUGCRequest() tested (RankedByVote)');
+    console.log('  5c.✅ Query filters tested (19 functions: tags, dates, return-shape, language, caching, admin)');
     console.log('  6. ✅ Subscription management tested');
+    console.log('  6b.✅ Subscription & download management tested (suspend, downloaded items, disable locally, load order)');
     console.log('  7. ✅ Voting and favorites tested');
     console.log('  8. ✅ Cleanup completed');
     console.log('  9. ✅ Item deletion tested');

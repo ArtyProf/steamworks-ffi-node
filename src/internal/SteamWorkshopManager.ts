@@ -19,6 +19,7 @@ import {
   EWorkshopFileType,
   ERemoteStoragePublishedFileVisibility,
   EUGCContentDescriptorID,
+  EItemPreviewType,
   K_UGC_QUERY_HANDLE_INVALID,
   K_UGC_UPDATE_HANDLE_INVALID
 } from '../types';
@@ -424,6 +425,158 @@ export class SteamWorkshopManager {
     }
   }
 
+  /**
+   * Suspends or resumes all Workshop downloads
+   *
+   * @param suspend - True to pause all workshop downloads, false to resume them
+   *
+   * @remarks
+   * Useful to avoid stutter from background downloads during active gameplay —
+   * call `suspendDownloads(true)` when a match/level starts and `suspendDownloads(false)`
+   * when it ends. Downloads also resume automatically when the game exits.
+   */
+  suspendDownloads(suspend: boolean): void {
+    if (!this.apiCore.isInitialized()) return;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return;
+
+    try {
+      this.libraryLoader.SteamAPI_ISteamUGC_SuspendDownloads(ugc, suspend);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error suspending/resuming downloads:', error);
+    }
+  }
+
+  /**
+   * Gets the number of Workshop items currently marked as downloaded
+   *
+   * @returns Count of downloaded items
+   *
+   * @remarks
+   * Distinct from subscribed items — an item can be downloaded without being subscribed
+   * (e.g. previously subscribed, then unsubscribed but not yet cleaned up).
+   */
+  getNumDownloadedItems(): number {
+    if (!this.apiCore.isInitialized()) return 0;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return 0;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_GetNumDownloadedItems(ugc);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error getting downloaded items count:', error);
+      return 0;
+    }
+  }
+
+  /**
+   * Gets the Workshop item IDs currently marked as downloaded
+   *
+   * @returns Array of downloaded Workshop item IDs
+   *
+   * @example
+   * ```typescript
+   * const items = steam.workshop.getDownloadedItems();
+   * items.forEach(itemId => console.log(`Downloaded: ${itemId}`));
+   * ```
+   */
+  getDownloadedItems(): PublishedFileId[] {
+    if (!this.apiCore.isInitialized()) return [];
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return [];
+
+    try {
+      const count = this.getNumDownloadedItems();
+      if (count === 0) return [];
+
+      const itemsBuffer = Buffer.alloc(count * 8); // uint64 array
+      const numReturned = this.libraryLoader.SteamAPI_ISteamUGC_GetDownloadedItems(ugc, itemsBuffer, count);
+
+      const items: PublishedFileId[] = [];
+      for (let i = 0; i < numReturned; i++) {
+        items.push(itemsBuffer.readBigUInt64LE(i * 8));
+      }
+
+      return items;
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error getting downloaded items:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Marks a downloaded (but unsubscribed) item as no longer needed, so Steam can clean it up
+   *
+   * @param publishedFileId - The Workshop item ID
+   * @returns True if marked successfully
+   */
+  markDownloadedItemAsUnused(publishedFileId: PublishedFileId): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_MarkDownloadedItemAsUnused(ugc, publishedFileId);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error marking downloaded item as unused:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables or disables one or more subscribed items locally, without unsubscribing
+   *
+   * @param publishedFileIds - Workshop item IDs to disable/enable
+   * @param disabledLocally - True to disable (hide from `getSubscribedItems()` by default), false to re-enable
+   * @returns True if set successfully
+   */
+  setItemsDisabledLocally(publishedFileIds: PublishedFileId[], disabledLocally: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      const idsBuffer = Buffer.alloc(publishedFileIds.length * 8);
+      publishedFileIds.forEach((id, i) => idsBuffer.writeBigUInt64LE(id, i * 8));
+
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetItemsDisabledLocally(
+        ugc,
+        idsBuffer,
+        publishedFileIds.length,
+        disabledLocally
+      );
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting items disabled locally:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sets the local load order for subscribed items
+   *
+   * @param publishedFileIds - Workshop item IDs in the desired load order
+   * @returns True if set successfully
+   *
+   * @remarks
+   * Items not included in the list sort by subscription time. Useful for mod managers
+   * where load order matters (e.g. later entries override earlier ones).
+   */
+  setSubscriptionsLoadOrder(publishedFileIds: PublishedFileId[]): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      const idsBuffer = Buffer.alloc(publishedFileIds.length * 8);
+      publishedFileIds.forEach((id, i) => idsBuffer.writeBigUInt64LE(id, i * 8));
+
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder(ugc, idsBuffer, publishedFileIds.length);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting subscriptions load order:', error);
+      return false;
+    }
+  }
+
   // ========================================
   // Item State and Information
   // ========================================
@@ -544,22 +697,47 @@ export class SteamWorkshopManager {
 
   /**
    * Gets download progress for a Workshop item
-   * 
+   *
    * @param publishedFileId - The Workshop item ID
-   * @returns Download info or null if not downloading
-   * 
+   * @returns Download info whenever Steam has a result to report (see remarks — this is
+   * *not* a reliable "still downloading" signal on its own), or null on a hard failure
+   * (API not initialized, interface unavailable, or the native call errored)
+   *
    * @remarks
-   * Only returns data if item has EItemState.Downloading flag set
-   * 
+   * Per Valve's header comment, this reports progress for items with `EItemState.NeedsUpdate`
+   * set (`k_EItemStateNeedsUpdate` — this covers both the `DownloadPending` and `Downloading`
+   * sub-states), and `bytesTotal` is only valid once a download has actually started
+   * transferring. Steam can legitimately return a *non-null* result with `bytesDownloaded` and
+   * `bytesTotal` both `0` when nothing is currently pending — for small items this window can
+   * be a few milliseconds, so polling may see `0/0` on either side of a real download rather
+   * than catching it mid-transfer, and `0/0` must NOT be read as "download complete."
+   *
+   * **Best practice:** don't use this method's return value alone to decide when to stop
+   * polling. Check `getItemState(publishedFileId)` for `EItemState.Downloading` /
+   * `EItemState.DownloadPending` instead — once both are clear, the download has finished
+   * (or never started), regardless of what this method last reported.
+   *
    * @example
    * ```typescript
    * const itemId = BigInt('123456789');
-   * const progress = steam.workshop.getItemDownloadInfo(itemId);
-   * 
-   * if (progress) {
-   *   console.log(`Download: ${progress.percentComplete.toFixed(1)}%`);
-   *   console.log(`${progress.bytesDownloaded} / ${progress.bytesTotal} bytes`);
-   * }
+   *
+   * const interval = setInterval(() => {
+   *   steam.runCallbacks();
+   *
+   *   const stillPending = steam.workshop.getItemState(itemId) &
+   *     (EItemState.Downloading | EItemState.DownloadPending);
+   *   if (!stillPending) {
+   *     console.log('Download complete (or never started)');
+   *     clearInterval(interval);
+   *     return;
+   *   }
+   *
+   *   const progress = steam.workshop.getItemDownloadInfo(itemId);
+   *   if (progress) {
+   *     console.log(`Download: ${progress.percentComplete.toFixed(1)}%`);
+   *     console.log(`${progress.bytesDownloaded} / ${progress.bytesTotal} bytes`);
+   *   }
+   * }, 500);
    * ```
    */
   getItemDownloadInfo(publishedFileId: PublishedFileId): ItemDownloadInfo | null {
@@ -612,18 +790,21 @@ export class SteamWorkshopManager {
    * @returns True if download started, false otherwise
    * 
    * @remarks
-   * - If item is already installed, files should not be used until callback received
-   * - Listen for DownloadItemResult_t callback for completion
+   * - If item is already installed, files should not be used until the download actually completes
+   * - This library doesn't yet expose `DownloadItemResult_t` as a push callback — poll
+   *   `getItemState(publishedFileId)` for `EItemState.Downloading` / `EItemState.DownloadPending`
+   *   to detect completion (see `getItemDownloadInfo()`'s remarks for the full pattern); don't
+   *   rely on `getItemDownloadInfo()` returning null as the completion signal
    * - If not subscribed, item will be cached temporarily
-   * 
+   *
    * @example
    * ```typescript
    * const itemId = BigInt('123456789');
    * const started = steam.workshop.downloadItem(itemId, true);
-   * 
+   *
    * if (started) {
    *   console.log('Download started');
-   *   // Poll getItemDownloadInfo() for progress
+   *   // Poll getItemState()/getItemDownloadInfo() for progress — see getItemDownloadInfo() docs
    * }
    * ```
    */
@@ -850,6 +1031,428 @@ export class SteamWorkshopManager {
       return success;
     } catch (error) {
       SteamLogger.error('[Steamworks] Error setting return playtime stats:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Requires the given tag to be present on returned items (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param tagName - Tag that must be present
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest`. Can be called multiple times to require several tags
+   * (combined with AND, unless `setMatchAnyTag(true)` is also used).
+   */
+  addRequiredTag(queryHandle: UGCQueryHandle, tagName: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddRequiredTag(ugc, queryHandle, tagName);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding required tag:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Excludes items with the given tag from returned results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param tagName - Tag that must NOT be present
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest`.
+   */
+  addExcludedTag(queryHandle: UGCQueryHandle, tagName: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddExcludedTag(ugc, queryHandle, tagName);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding excluded tag:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Requires at least one tag from the given group to be present on returned items (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param tagGroup - Tags forming the "match any of these" group
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest`. Can be called multiple times with different groups —
+   * each group is combined with AND, while tags within a group are combined with OR.
+   */
+  addRequiredTagGroup(queryHandle: UGCQueryHandle, tagGroup: string[]): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      const tagBuffers = tagGroup.map(tag => Buffer.from(tag + '\0', 'utf8'));
+      const structBuf = Buffer.alloc(koffi.sizeof(SteamParamStringArray_t));
+      koffi.encode(structBuf, SteamParamStringArray_t, {
+        m_ppStrings: tagBuffers,
+        m_nNumStrings: tagGroup.length,
+      });
+
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddRequiredTagGroup(ugc, queryHandle, structBuf);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding required tag group:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Requires a specific developer-defined key/value tag to be present on returned items (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param key - Key that must be present
+   * @param value - Value the key must have
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest`.
+   */
+  addRequiredKeyValueTag(queryHandle: UGCQueryHandle, key: string, value: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddRequiredKeyValueTag(ugc, queryHandle, key, value);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding required key/value tag:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Controls whether required tags are combined with AND (default) or OR (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param matchAnyTag - If true, an item matching ANY required tag is returned; if false (default), ALL must match
+   * @returns True if successful
+   */
+  setMatchAnyTag(queryHandle: UGCQueryHandle, matchAnyTag: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetMatchAnyTag(ugc, queryHandle, matchAnyTag);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting match-any-tag:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Filters query results to items whose Cloud files match the given name (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param matchCloudFileName - Cloud filename to match
+   * @returns True if successful
+   */
+  setCloudFileNameFilter(queryHandle: UGCQueryHandle, matchCloudFileName: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetCloudFileNameFilter(ugc, queryHandle, matchCloudFileName);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting cloud file name filter:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Restricts query results to items created within a Unix time range (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param startUnixTime - Range start (Unix timestamp, 0 = no lower bound)
+   * @param endUnixTime - Range end (Unix timestamp, 0 = no upper bound)
+   * @returns True if successful
+   */
+  setTimeCreatedDateRange(queryHandle: UGCQueryHandle, startUnixTime: number, endUnixTime: number): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetTimeCreatedDateRange(ugc, queryHandle, startUnixTime, endUnixTime);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting time-created date range:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Restricts query results to items last updated within a Unix time range (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param startUnixTime - Range start (Unix timestamp, 0 = no lower bound)
+   * @param endUnixTime - Range end (Unix timestamp, 0 = no upper bound)
+   * @returns True if successful
+   */
+  setTimeUpdatedDateRange(queryHandle: UGCQueryHandle, startUnixTime: number, endUnixTime: number): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetTimeUpdatedDateRange(ugc, queryHandle, startUnixTime, endUnixTime);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting time-updated date range:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sorts results by trend ranking over the given number of days (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param days - Number of trailing days to rank by
+   * @returns True if successful
+   *
+   * @remarks
+   * Only meaningful when the query type is `EUGCQuery.RankedByTrend`.
+   */
+  setRankedByTrendDays(queryHandle: UGCQueryHandle, days: number): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetRankedByTrendDays(ugc, queryHandle, days);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting ranked-by-trend days:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Restricts query results to only return published file IDs, skipping full item details (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnOnlyIds - If true, only IDs are returned (much faster/cheaper query)
+   * @returns True if successful
+   */
+  setReturnOnlyIDs(queryHandle: UGCQueryHandle, returnOnlyIds: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnOnlyIDs(ugc, queryHandle, returnOnlyIds);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-only-IDs:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables returning developer-defined key/value tags in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnKeyValueTags - Whether to include key/value tags
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest` to enable `getQueryUGCKeyValueTag()`-style reads.
+   */
+  setReturnKeyValueTags(queryHandle: UGCQueryHandle, returnKeyValueTags: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnKeyValueTags(ugc, queryHandle, returnKeyValueTags);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-key-value-tags:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables returning the full (long) description in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnLongDescription - Whether to include the full description
+   * @returns True if successful
+   */
+  setReturnLongDescription(queryHandle: UGCQueryHandle, returnLongDescription: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnLongDescription(ugc, queryHandle, returnLongDescription);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-long-description:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables returning item metadata in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnMetadata - Whether to include metadata
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest` to enable `getQueryUGCMetadata()` reads.
+   */
+  setReturnMetadata(queryHandle: UGCQueryHandle, returnMetadata: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnMetadata(ugc, queryHandle, returnMetadata);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-metadata:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables returning child item IDs in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnChildren - Whether to include child items
+   * @returns True if successful
+   *
+   * @remarks
+   * Call before `sendQueryUGCRequest` to enable `getQueryUGCChildren()` reads.
+   */
+  setReturnChildren(queryHandle: UGCQueryHandle, returnChildren: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnChildren(ugc, queryHandle, returnChildren);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-children:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Enables returning additional preview files/videos in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnAdditionalPreviews - Whether to include additional previews
+   * @returns True if successful
+   */
+  setReturnAdditionalPreviews(queryHandle: UGCQueryHandle, returnAdditionalPreviews: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnAdditionalPreviews(ugc, queryHandle, returnAdditionalPreviews);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-additional-previews:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Restricts the query response to only the total matching count, skipping individual results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param returnTotalOnly - If true, only `totalResults` is populated
+   * @returns True if successful
+   */
+  setReturnTotalOnly(queryHandle: UGCQueryHandle, returnTotalOnly: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetReturnTotalOnly(ugc, queryHandle, returnTotalOnly);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting return-total-only:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sets the language used for title/description matching and localization in query results (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param language - Steam API language code (e.g. "english")
+   * @returns True if successful
+   */
+  setLanguage(queryHandle: UGCQueryHandle, language: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetLanguage(ugc, queryHandle, language);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting query language:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Allows Steam to return a cached query response if one is fresh enough (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param maxAgeSeconds - Maximum acceptable age of a cached response, in seconds
+   * @returns True if successful
+   *
+   * @remarks
+   * Trades freshness for speed/load — useful for frequently-repeated queries.
+   */
+  setAllowCachedResponse(queryHandle: UGCQueryHandle, maxAgeSeconds: number): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetAllowCachedResponse(ugc, queryHandle, maxAgeSeconds);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting allow-cached-response:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Marks a query as an admin query, which also returns hidden/banned items (query filter)
+   *
+   * @param queryHandle - Query handle to configure
+   * @param adminQuery - Whether this is an admin query
+   * @returns True if successful
+   *
+   * @remarks
+   * Requires the calling user to have Workshop admin permissions for the app.
+   */
+  setAdminQuery(queryHandle: UGCQueryHandle, adminQuery: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetAdminQuery(ugc, queryHandle, adminQuery);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting admin query:', error);
       return false;
     }
   }
@@ -1700,6 +2303,273 @@ export class SteamWorkshopManager {
       return this.libraryLoader.SteamAPI_ISteamUGC_SetItemPreview(ugc, updateHandle, previewFile);
     } catch (error) {
       SteamLogger.error('[Steamworks] Error setting item preview:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sets developer-defined metadata on a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param metadata - Arbitrary metadata string (not shown to users), up to ~5000 bytes
+   * @returns True if set successfully
+   *
+   * @remarks
+   * Commonly used to attach save-compatible mod data or version info to an item.
+   * Fully replaces any previously set metadata.
+   */
+  setItemMetadata(updateHandle: UGCUpdateHandle, metadata: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetItemMetadata(ugc, updateHandle, metadata);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting item metadata:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Adds an additional preview file (image/model) to a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param previewFile - Path to the preview file
+   * @param type - Type of preview being added (defaults to `EItemPreviewType.Image`)
+   * @returns True if added successfully
+   *
+   * @remarks
+   * Unlike `setItemPreview()` (the single primary preview), this appends to the
+   * item's list of additional previews — an item can have many.
+   */
+  addItemPreviewFile(updateHandle: UGCUpdateHandle, previewFile: string, type: EItemPreviewType = EItemPreviewType.Image): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddItemPreviewFile(ugc, updateHandle, previewFile, type);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding item preview file:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Adds an additional preview video (by YouTube video ID) to a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param videoId - YouTube video ID
+   * @returns True if added successfully
+   */
+  addItemPreviewVideo(updateHandle: UGCUpdateHandle, videoId: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddItemPreviewVideo(ugc, updateHandle, videoId);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding item preview video:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Replaces an existing additional preview file at the given index
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param index - Index of the preview to replace (0-based, as added via `addItemPreviewFile`/`addItemPreviewVideo`)
+   * @param previewFile - Path to the new preview file
+   * @returns True if updated successfully
+   */
+  updateItemPreviewFile(updateHandle: UGCUpdateHandle, index: number, previewFile: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_UpdateItemPreviewFile(ugc, updateHandle, index, previewFile);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error updating item preview file:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Replaces an existing additional preview video at the given index
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param index - Index of the preview to replace (0-based)
+   * @param videoId - New YouTube video ID
+   * @returns True if updated successfully
+   */
+  updateItemPreviewVideo(updateHandle: UGCUpdateHandle, index: number, videoId: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_UpdateItemPreviewVideo(ugc, updateHandle, index, videoId);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error updating item preview video:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Removes an additional preview file/video at the given index
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param index - Index of the preview to remove (0-based)
+   * @returns True if removed successfully
+   */
+  removeItemPreview(updateHandle: UGCUpdateHandle, index: number): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_RemoveItemPreview(ugc, updateHandle, index);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error removing item preview:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Adds a developer-defined key/value tag to a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param key - Tag key
+   * @param value - Tag value
+   * @returns True if added successfully
+   *
+   * @remarks
+   * A key may have multiple values (calling this again with the same key adds another value
+   * rather than replacing it) — use `removeItemKeyValueTags()` first to fully replace a key.
+   */
+  addItemKeyValueTag(updateHandle: UGCUpdateHandle, key: string, value: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_AddItemKeyValueTag(ugc, updateHandle, key, value);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error adding item key/value tag:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Removes all values for a specific key/value tag key from a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param key - Tag key to remove
+   * @returns True if removed successfully
+   */
+  removeItemKeyValueTags(updateHandle: UGCUpdateHandle, key: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_RemoveItemKeyValueTags(ugc, updateHandle, key);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error removing item key/value tags:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Removes all developer-defined key/value tags from a Workshop item being updated
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @returns True if cleared successfully
+   */
+  removeAllItemKeyValueTags(updateHandle: UGCUpdateHandle): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_RemoveAllItemKeyValueTags(ugc, updateHandle);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error removing all item key/value tags:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Allows (or disallows) uploading this item's content via the legacy upload path
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param allowLegacyUpload - Whether to allow the legacy upload path
+   * @returns True if set successfully
+   *
+   * @remarks
+   * Only relevant for items originally published with the legacy (non-HTTP) upload path;
+   * most new items never need this.
+   */
+  setAllowLegacyUpload(updateHandle: UGCUpdateHandle, allowLegacyUpload: boolean): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetAllowLegacyUpload(ugc, updateHandle, allowLegacyUpload);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting allow-legacy-upload:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sets the language this update's title/description/content apply to
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param language - Steam API language code (e.g. "english", "german")
+   * @returns True if set successfully
+   *
+   * @remarks
+   * Lets a single item have localized titles/descriptions per language — call
+   * `startItemUpdate()` + this + `setItemTitle()`/`setItemDescription()` once per language.
+   */
+  setItemUpdateLanguage(updateHandle: UGCUpdateHandle, language: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetItemUpdateLanguage(ugc, updateHandle, language);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting item update language:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Sets the game version range this Workshop item is compatible with
+   *
+   * @param updateHandle - Handle from `startItemUpdate()`
+   * @param gameBranchMin - Minimum compatible game branch/version (empty string = no lower bound)
+   * @param gameBranchMax - Maximum compatible game branch/version (empty string = no upper bound)
+   * @returns True if set successfully
+   *
+   * @remarks
+   * Only applied if the actual item content has changed in this update.
+   */
+  setRequiredGameVersions(updateHandle: UGCUpdateHandle, gameBranchMin: string, gameBranchMax: string): boolean {
+    if (!this.apiCore.isInitialized()) return false;
+    const ugc = this.apiCore.getUGCInterface();
+    if (!ugc) return false;
+
+    try {
+      return this.libraryLoader.SteamAPI_ISteamUGC_SetRequiredGameVersions(ugc, updateHandle, gameBranchMin, gameBranchMax);
+    } catch (error) {
+      SteamLogger.error('[Steamworks] Error setting required game versions:', error);
       return false;
     }
   }

@@ -11,14 +11,23 @@ The `SteamWorkshopManager` provides comprehensive access to the Steam Workshop A
 | Category | Functions | Description |
 |----------|-----------|-------------|
 | [Subscription Management](#subscription-management) | 4 | Subscribe, unsubscribe, and list Workshop items |
+| [Subscription & Download Management](#subscription--download-management) | 6 | Suspend downloads, manage downloaded/disabled items, load order |
 | [Item State & Information](#item-state--information) | 4 | Get item state, installation info, and download progress |
 | [Query Operations](#query-operations) | 12 | Search and browse Workshop content |
+| [Query Filters](#query-filters) | 19 | Tag, date, language, and result-shape filters for queries |
 | [Item Creation & Update](#item-creation--update) | 12 | Create and update your own Workshop items |
+| [Item Update - Content & Previews](#item-update---content--previews) | 12 | Metadata, additional previews, key/value tags, game versions |
 | [Voting & Favorites](#voting--favorites) | 4 | Vote on items and manage favorites |
 | [Item Deletion](#item-deletion) | 1 | Delete Workshop items you created |
 | [Content Descriptors](#content-descriptors) | 1 | Mature content labeling for Workshop items |
 
-**Total: 38 Functions**
+**Total: 75 Functions**
+
+> **Note:** `ISteamUGC` exposes 99 functions in total; the remaining 22 (item/app dependencies,
+> extra query-result readers like additional previews and key-value tag enumeration, the
+> Workshop EULA, and playtime tracking) are not yet covered, plus 2 intentionally out of scope
+> (`RequestUGCDetails` is deprecated, `BInitWorkshopForGameServer` is game-server-only) — see
+> the project's `CHANGELOG.md` for the most current status.
 
 ---
 
@@ -145,6 +154,104 @@ items.forEach(itemId => {
 
 ---
 
+## Subscription & Download Management
+
+Functions for pausing downloads and managing downloaded/subscribed items locally, without unsubscribing.
+
+### `suspendDownloads(suspend)`
+
+Suspend or resume all Workshop downloads.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SuspendDownloads()`
+
+**Parameters:**
+- `suspend: boolean` - `true` to pause all downloads, `false` to resume
+
+**Returns:** `void`
+
+**Notes:**
+- Useful to avoid stutter from background downloads during active gameplay
+- Downloads also resume automatically when the game exits
+
+**Example:**
+```typescript
+steam.workshop.suspendDownloads(true);  // pause before loading a match
+// ... gameplay ...
+steam.workshop.suspendDownloads(false); // resume after the match ends
+```
+
+---
+
+### `getNumDownloadedItems()`
+
+Get the number of Workshop items currently marked as downloaded.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_GetNumDownloadedItems()`
+
+**Returns:** `number`
+
+**Notes:** Distinct from subscribed items — an item can be downloaded without being subscribed.
+
+---
+
+### `getDownloadedItems()`
+
+Get the Workshop item IDs currently marked as downloaded.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_GetDownloadedItems()`
+
+**Returns:** `PublishedFileId[]`
+
+**Example:**
+```typescript
+const items = steam.workshop.getDownloadedItems();
+items.forEach(itemId => console.log(`Downloaded: ${itemId}`));
+```
+
+---
+
+### `markDownloadedItemAsUnused(publishedFileId)`
+
+Mark a downloaded (but unsubscribed) item as no longer needed, so Steam can clean it up.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_MarkDownloadedItemAsUnused()`
+
+**Parameters:**
+- `publishedFileId: PublishedFileId` - The Workshop item ID
+
+**Returns:** `boolean` - `true` if marked successfully
+
+---
+
+### `setItemsDisabledLocally(publishedFileIds, disabledLocally)`
+
+Enable or disable one or more subscribed items locally, without unsubscribing.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetItemsDisabledLocally()`
+
+**Parameters:**
+- `publishedFileIds: PublishedFileId[]` - Workshop item IDs to disable/enable
+- `disabledLocally: boolean` - `true` to disable (hidden from `getSubscribedItems()` by default), `false` to re-enable
+
+**Returns:** `boolean` - `true` if set successfully
+
+---
+
+### `setSubscriptionsLoadOrder(publishedFileIds)`
+
+Set the local load order for subscribed items.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder()`
+
+**Parameters:**
+- `publishedFileIds: PublishedFileId[]` - Workshop item IDs in the desired load order
+
+**Returns:** `boolean` - `true` if set successfully
+
+**Notes:** Items not included in the list sort by subscription time. Useful for mod managers where load order matters.
+
+---
+
 ## Item State & Information
 
 Functions for checking Workshop item status and getting detailed information.
@@ -265,7 +372,8 @@ Get download progress for a Workshop item.
 **Parameters:**
 - `publishedFileId: PublishedFileId` - The Workshop item ID
 
-**Returns:** `ItemDownloadInfo | null` - Download info or null if not downloading
+**Returns:** `ItemDownloadInfo | null` - Download info whenever Steam has a result to report, or
+null on a hard failure (API not initialized, interface unavailable, or the native call errored)
 
 **Type:**
 ```typescript
@@ -276,32 +384,42 @@ interface ItemDownloadInfo {
 }
 ```
 
-**Example:**
+**⚠️ Important — this does NOT return null when the download completes.** Per Valve's own
+header comment, it reports progress for items with `EItemState.NeedsUpdate` set (covering both
+`DownloadPending` and `Downloading`), and can legitimately return a *non-null* `0/0` result when
+nothing is currently pending — that is not a "download complete" signal, and for small items the
+real transferring window can be a few milliseconds, too short to reliably observe at all.
+
+**Example (correct pattern — checks `getItemState()` for completion):**
 ```typescript
 const itemId = BigInt('123456789');
 
-// Start monitoring download
 const interval = setInterval(() => {
   steam.runCallbacks(); // Process Steam callbacks
-  
+
+  const stillPending = steam.workshop.getItemState(itemId) &
+    (EItemState.Downloading | EItemState.DownloadPending);
+  if (!stillPending) {
+    console.log('Download complete (or never started)');
+    clearInterval(interval);
+    return;
+  }
+
   const progress = steam.workshop.getItemDownloadInfo(itemId);
-  
   if (progress) {
     const mb = Number(progress.bytesDownloaded) / 1024 / 1024;
     const totalMb = Number(progress.bytesTotal) / 1024 / 1024;
-    
     console.log(`Downloading: ${progress.percentComplete.toFixed(1)}%`);
     console.log(`${mb.toFixed(2)} MB / ${totalMb.toFixed(2)} MB`);
-  } else {
-    console.log('Download complete!');
-    clearInterval(interval);
   }
 }, 1000);
 ```
 
 **Notes:**
-- Only returns data if item has `EItemState.Downloading` flag
-- Returns null when download is complete
+- Reports data for items with `EItemState.NeedsUpdate` set, not just `EItemState.Downloading`
+- `bytesTotal` is only valid once the download has actually started transferring
+- **Does not return null on completion** — check `getItemState()` for `Downloading`/`DownloadPending` clearing instead
+- This library does not (yet) expose `DownloadItemResult_t` as a push callback
 - Call `runCallbacks()` regularly to update progress
 
 ---
@@ -329,16 +447,22 @@ const started = steam.workshop.downloadItem(itemId, true);
 if (started) {
   console.log('Download started');
   
-  // Monitor progress
+  // Monitor progress — see getItemDownloadInfo() above for why this checks
+  // getItemState() rather than relying on a null return for completion
   const checkProgress = setInterval(() => {
     steam.runCallbacks();
-    const progress = steam.workshop.getItemDownloadInfo(itemId);
-    
-    if (progress) {
-      console.log(`Progress: ${progress.percentComplete.toFixed(1)}%`);
-    } else {
+
+    const stillPending = steam.workshop.getItemState(itemId) &
+      (EItemState.Downloading | EItemState.DownloadPending);
+    if (!stillPending) {
       console.log('Download complete!');
       clearInterval(checkProgress);
+      return;
+    }
+
+    const progress = steam.workshop.getItemDownloadInfo(itemId);
+    if (progress) {
+      console.log(`Progress: ${progress.percentComplete.toFixed(1)}%`);
     }
   }, 500);
 }
@@ -348,6 +472,7 @@ if (started) {
 - High priority suspends other downloads
 - Useful for forcing re-download of already installed items
 - If not subscribed, item will be cached temporarily
+- This library does not (yet) expose `DownloadItemResult_t` as a push callback — poll `getItemState()` as shown above
 
 ---
 
@@ -645,6 +770,245 @@ const result = await steam.workshop.sendQueryUGCRequest(query);
 - Enables additional statistics in WorkshopItem results
 - Use 0 for lifetime stats, or specific number of days
 - Allows tracking item popularity by playtime
+
+---
+
+## Query Filters
+
+Additional filters and result-shape options for a `UGCQueryHandle`. Like `setSearchText()`/`setReturnPlaytimeStats()` above, call all of these **before** `sendQueryUGCRequest()`.
+
+### `addRequiredTag(queryHandle, tagName)`
+
+Require the given tag to be present on returned items. Can be called multiple times to require several tags (combined with AND, unless `setMatchAnyTag(true)` is also used).
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddRequiredTag()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `tagName: string`
+
+**Returns:** `boolean`
+
+---
+
+### `addExcludedTag(queryHandle, tagName)`
+
+Exclude items with the given tag from returned results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddExcludedTag()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `tagName: string`
+
+**Returns:** `boolean`
+
+---
+
+### `addRequiredTagGroup(queryHandle, tagGroup)`
+
+Require at least one tag from the given group to be present on returned items. Can be called multiple times with different groups — each group is combined with AND, while tags within a group are combined with OR.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddRequiredTagGroup()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `tagGroup: string[]`
+
+**Returns:** `boolean`
+
+**Example:**
+```typescript
+// Require tag "Map" AND (tag "PvP" OR tag "PvE")
+steam.workshop.addRequiredTag(query, 'Map');
+steam.workshop.addRequiredTagGroup(query, ['PvP', 'PvE']);
+```
+
+---
+
+### `addRequiredKeyValueTag(queryHandle, key, value)`
+
+Require a specific developer-defined key/value tag to be present on returned items.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddRequiredKeyValueTag()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `key: string`, `value: string`
+
+**Returns:** `boolean`
+
+---
+
+### `setMatchAnyTag(queryHandle, matchAnyTag)`
+
+Controls whether required tags are combined with AND (default) or OR.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetMatchAnyTag()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `matchAnyTag: boolean` - if `true`, an item matching ANY required tag is returned; if `false` (default), ALL must match
+
+**Returns:** `boolean`
+
+---
+
+### `setCloudFileNameFilter(queryHandle, matchCloudFileName)`
+
+Filter query results to items whose Cloud files match the given name.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetCloudFileNameFilter()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `matchCloudFileName: string`
+
+**Returns:** `boolean`
+
+---
+
+### `setTimeCreatedDateRange(queryHandle, startUnixTime, endUnixTime)`
+
+Restrict query results to items created within a Unix time range.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetTimeCreatedDateRange()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `startUnixTime: number` (0 = no lower bound), `endUnixTime: number` (0 = no upper bound)
+
+**Returns:** `boolean`
+
+---
+
+### `setTimeUpdatedDateRange(queryHandle, startUnixTime, endUnixTime)`
+
+Restrict query results to items last updated within a Unix time range.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetTimeUpdatedDateRange()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `startUnixTime: number`, `endUnixTime: number`
+
+**Returns:** `boolean`
+
+---
+
+### `setRankedByTrendDays(queryHandle, days)`
+
+Sort results by trend ranking over the given number of trailing days. Only meaningful when the query type is `EUGCQuery.RankedByTrend`.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetRankedByTrendDays()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `days: number`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnOnlyIDs(queryHandle, returnOnlyIds)`
+
+Restrict query results to only return published file IDs, skipping full item details — much faster/cheaper.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnOnlyIDs()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnOnlyIds: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnKeyValueTags(queryHandle, returnKeyValueTags)`
+
+Enable returning developer-defined key/value tags in query results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnKeyValueTags()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnKeyValueTags: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnLongDescription(queryHandle, returnLongDescription)`
+
+Enable returning the full (long) description in query results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnLongDescription()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnLongDescription: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnMetadata(queryHandle, returnMetadata)`
+
+Enable returning item metadata in query results (enables `getQueryUGCMetadata()` reads).
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnMetadata()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnMetadata: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnChildren(queryHandle, returnChildren)`
+
+Enable returning child item IDs in query results (enables `getQueryUGCChildren()` reads).
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnChildren()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnChildren: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnAdditionalPreviews(queryHandle, returnAdditionalPreviews)`
+
+Enable returning additional preview files/videos in query results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnAdditionalPreviews()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnAdditionalPreviews: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setReturnTotalOnly(queryHandle, returnTotalOnly)`
+
+Restrict the query response to only the total matching count, skipping individual results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetReturnTotalOnly()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `returnTotalOnly: boolean` - if `true`, only `totalResults` is populated
+
+**Returns:** `boolean`
+
+---
+
+### `setLanguage(queryHandle, language)`
+
+Set the language used for title/description matching and localization in query results.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetLanguage()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `language: string` - Steam API language code (e.g. `"english"`)
+
+**Returns:** `boolean`
+
+---
+
+### `setAllowCachedResponse(queryHandle, maxAgeSeconds)`
+
+Allow Steam to return a cached query response if one is fresh enough — trades freshness for speed/load.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetAllowCachedResponse()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `maxAgeSeconds: number`
+
+**Returns:** `boolean`
+
+---
+
+### `setAdminQuery(queryHandle, adminQuery)`
+
+Mark a query as an admin query, which also returns hidden/banned items. Requires the calling user to have Workshop admin permissions for the app.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetAdminQuery()`
+
+**Parameters:** `queryHandle: UGCQueryHandle`, `adminQuery: boolean`
+
+**Returns:** `boolean`
 
 ---
 
@@ -1317,6 +1681,154 @@ if (success) {
 - Supported formats: JPG, PNG, GIF
 - Recommended size: 512x512 or 256x256
 - Shown in Workshop browser
+
+---
+
+## Item Update - Content & Previews
+
+More functions for a Workshop item being updated (all take a `UGCUpdateHandle` from `startItemUpdate()`), covering metadata, additional previews, developer-defined key/value tags, and game version compatibility.
+
+### `setItemMetadata(updateHandle, metadata)`
+
+Set developer-defined metadata on the item — arbitrary data not shown to users (up to ~5000 bytes), commonly used for save-compatible mod data or version info. Fully replaces any previously set metadata.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetItemMetadata()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `metadata: string`
+
+**Returns:** `boolean`
+
+---
+
+### `addItemPreviewFile(updateHandle, previewFile, type?)`
+
+Add an additional preview file (image/model) to the item. Unlike `setItemPreview()` (the single primary preview), this appends to the item's list of additional previews — an item can have many.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddItemPreviewFile()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `previewFile: string`, `type: EItemPreviewType = EItemPreviewType.Image`
+
+**Returns:** `boolean`
+
+---
+
+### `addItemPreviewVideo(updateHandle, videoId)`
+
+Add an additional preview video, by YouTube video ID.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddItemPreviewVideo()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `videoId: string`
+
+**Returns:** `boolean`
+
+---
+
+### `updateItemPreviewFile(updateHandle, index, previewFile)`
+
+Replace an existing additional preview file at the given index.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_UpdateItemPreviewFile()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `index: number` (0-based, as added via `addItemPreviewFile`/`addItemPreviewVideo`), `previewFile: string`
+
+**Returns:** `boolean`
+
+---
+
+### `updateItemPreviewVideo(updateHandle, index, videoId)`
+
+Replace an existing additional preview video at the given index.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_UpdateItemPreviewVideo()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `index: number`, `videoId: string`
+
+**Returns:** `boolean`
+
+---
+
+### `removeItemPreview(updateHandle, index)`
+
+Remove an additional preview file/video at the given index.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_RemoveItemPreview()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `index: number`
+
+**Returns:** `boolean`
+
+---
+
+### `addItemKeyValueTag(updateHandle, key, value)`
+
+Add a developer-defined key/value tag. A key may have multiple values (calling this again with the same key adds another value rather than replacing it) — use `removeItemKeyValueTags()` first to fully replace a key.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_AddItemKeyValueTag()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `key: string`, `value: string`
+
+**Returns:** `boolean`
+
+---
+
+### `removeItemKeyValueTags(updateHandle, key)`
+
+Remove all values for a specific key/value tag key.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_RemoveItemKeyValueTags()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `key: string`
+
+**Returns:** `boolean`
+
+---
+
+### `removeAllItemKeyValueTags(updateHandle)`
+
+Remove all developer-defined key/value tags from the item.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_RemoveAllItemKeyValueTags()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`
+
+**Returns:** `boolean`
+
+---
+
+### `setAllowLegacyUpload(updateHandle, allowLegacyUpload)`
+
+Allow (or disallow) uploading this item's content via the legacy upload path. Only relevant for items originally published with the legacy (non-HTTP) upload path; most new items never need this.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetAllowLegacyUpload()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `allowLegacyUpload: boolean`
+
+**Returns:** `boolean`
+
+---
+
+### `setItemUpdateLanguage(updateHandle, language)`
+
+Set the language this update's title/description/content apply to — lets a single item have localized titles/descriptions per language (call `startItemUpdate()` + this + `setItemTitle()`/`setItemDescription()` once per language).
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetItemUpdateLanguage()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `language: string`
+
+**Returns:** `boolean`
+
+---
+
+### `setRequiredGameVersions(updateHandle, gameBranchMin, gameBranchMax)`
+
+Set the game version range this Workshop item is compatible with. Only applied if the actual item content has changed in this update.
+
+**Steamworks SDK Function:** `SteamAPI_ISteamUGC_SetRequiredGameVersions()`
+
+**Parameters:** `updateHandle: UGCUpdateHandle`, `gameBranchMin: string` (empty = no lower bound), `gameBranchMax: string` (empty = no upper bound)
+
+**Returns:** `boolean`
 
 ---
 

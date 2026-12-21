@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-21
 
 ### ⚠️ BREAKING CHANGE
 
@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `steam.apps.setGameRenderResolution(width, height)` and `steam.apps.setGamePerformanceSetting(setting: EGamePerformanceSetting)` — report render resolution/performance preset to Steam for anonymous framerate stats
   - All four log an error and return a safe default (never throw) against pre-1.65 SDKs, which don't export these symbols — verified live against a running 1.64 Steam client.
 - **`getDeviceEnvironment()` expanded** with the new SDK 1.65 fields — `hardwareType` (`ESteamHardwareType`), `hardwareDefaultConfig` (`ESteamHardwareDefaultConfig`), and `isRunningUnderProton` (`boolean`), alongside the existing `isSteamDeck` (now derived from `hardwareType` internally, computed once rather than re-probing). All three fall back safely (`None`/`None`/`false`) on pre-1.65 SDKs.
+- **37 previously-missing `ISteamUGC` (Workshop) functions** — found by diffing `steam_api_flat.h` against what `SteamWorkshopManager`/`SteamLibraryLoader` actually bound (was 40 of 99 flat functions; now 77 of 99). Three groups:
+  - **Query filters** (19): `addRequiredTag`, `addExcludedTag`, `addRequiredTagGroup`, `addRequiredKeyValueTag`, `setMatchAnyTag`, `setCloudFileNameFilter`, `setTimeCreatedDateRange`, `setTimeUpdatedDateRange`, `setRankedByTrendDays`, `setReturnOnlyIDs`, `setReturnKeyValueTags`, `setReturnLongDescription`, `setReturnMetadata`, `setReturnChildren`, `setReturnAdditionalPreviews`, `setReturnTotalOnly`, `setLanguage`, `setAllowCachedResponse`, `setAdminQuery`
+  - **Item update/content** (12): `setItemMetadata`, `addItemPreviewFile`, `addItemPreviewVideo`, `updateItemPreviewFile`, `updateItemPreviewVideo`, `removeItemPreview`, `addItemKeyValueTag`, `removeItemKeyValueTags`, `removeAllItemKeyValueTags`, `setAllowLegacyUpload`, `setItemUpdateLanguage`, `setRequiredGameVersions`
+  - **Subscription & download management** (6): `suspendDownloads`, `getNumDownloadedItems`, `getDownloadedItems`, `markDownloadedItemAsUnused`, `setItemsDisabledLocally`, `setSubscriptionsLoadOrder`
+
+### Fixed
+- **`getItemDownloadInfo()`/`downloadItem()` had an inaccurate completion signal in their docs and examples** — Valve's header documents this as reporting progress for `EItemState.NeedsUpdate`, and it can legitimately return a *non-null* `0/0` result when nothing is pending (observed live: a 10-iteration/500ms poll loop against a ~224-byte test payload mostly saw `0/0`, confirming the download — correctly — finishes faster than the poll interval can catch). Treating a null return as "download complete" (as the old test loop and two doc examples did) never actually detects completion for small/fast downloads. Fixed the JSDoc, `docs/WORKSHOP_MANAGER.md`, and both `test-workshop.js`/`.ts` to poll `getItemState()` for `Downloading`/`DownloadPending` clearing instead; also removed doc advice to "listen for `DownloadItemResult_t`", since this library doesn't expose that as a push callback.
+- **`setCloudFileNameFilter()`/`setRankedByTrendDays()` tested against the wrong query type** — per `isteamugc.h`, the former only applies to a *user* UGC query (`createQueryUserUGCRequest`) and the latter only to an `EUGCQuery.RankedByTrend` query; the shared test query used neither, so both correctly returned `false` (not a binding bug — confirmed by re-running each against its proper precondition). Split them into dedicated sub-tests in `test-workshop.js`/`.ts` against correctly-scoped queries; all 19 query filters now verify `true` live.
+
+### Documentation
+- **Stale Workshop/UGC function counts** — `README.md` and `docs/README.md` still said "38 functions" (pre-this-release) and "34 Workshop/UGC functions" tested; updated to the current 75 (77 of 99 `ISteamUGC` SDK functions), and the misleading "100% coverage of ... workshop" claim in README's highlights was corrected to state the actual ratio.
 
 ## [0.12.0] - 2026-12-02
 
@@ -615,6 +626,7 @@ steam.init({ appId: 480 });
 
 | Version | Date | Major Features |
 |---------|------|----------------|
+| 0.13.0 | 2026-12-21 | Steamworks SDK 1.65 support for already-covered interfaces (`ISteamUtils`, `ISteamApps`); **BREAKING**: `isSteamRunningOnSteamDeck()` removed in favor of `isRunningOnSteamHardware()`; 37 new `ISteamUGC`/Workshop functions (query filters, item content/previews, subscription & download management) — 77 of 99 SDK functions now covered |
 | 0.12.0 | 2026-12-02 | `steam.setLogger()` for custom log sinks; `steam.overlay.onGameOverlayActivated()` for pause-on-overlay; migrated remaining push-callbacks onto the shared `SteamPushCallback` helper; `typescript` 7 + `tsx` (replacing unmaintained `ts-node`); dependency bumps (`node-gyp`, `node-addon-api`, `koffi`, `@types/node`, `electron`) |
 | 0.11.3 | 2026-09-24 | `steam.user.onMicroTxnAuthorizationResponse()` for in-overlay purchase dialogs (#84); fix hardcoded Steam interface accessor versions breaking on SDK bumps — reflection-based resolution against the loaded library instead (relates to #83); new `test-sdks/` + `npm run test:sdk-version-compat:js`/`:ts` verification tooling |
 | 0.11.2 | 2026-08-26 | `onGameLobbyJoinRequested()` + `getConnectLobbyIdFromCommandLine()` for lobby invites; fix leaderboard callback struct packing on macOS/Linux corrupting `uploadScore()` results (#74/#75); fix `downloadLeaderboardEntriesForUsers()` Steam ID array encoding |
@@ -649,6 +661,7 @@ steam.init({ appId: 480 });
 | 0.2.0 | 2025-10-10 | Achievements |
 | 0.1.1 | 2025-10-01 | Initial release, Core API |
 
+[0.13.0]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.12.0
 [0.11.3]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.3
 [0.11.2]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.2

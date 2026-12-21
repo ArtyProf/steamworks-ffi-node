@@ -126,11 +126,13 @@ This design:
 ### Workshop System
 
 - **[Workshop Manager API](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/WORKSHOP_MANAGER.md)**
-  - **38 Functions** - Complete Steam Workshop/UGC support
+  - **75 Functions** - Steam Workshop/UGC support (77 of 99 `ISteamUGC` SDK functions covered)
   - Subscription management (subscribe, unsubscribe, list items)
+  - Subscription & download management (suspend downloads, disable items locally, load order)
   - Item state & information (download progress, installation info)
-  - Query operations (text search, browse, filter Workshop content)
+  - Query operations & filters (text search, browse, tag/date/language filters, result shaping)
   - Item creation & update (create, upload, manage your Workshop items)
+  - Item content & previews (metadata, additional previews, key/value tags, game versions)
   - Voting & favorites (vote on items, manage favorites)
   - Item deletion (permanently delete your Workshop items)
 
@@ -265,7 +267,7 @@ This design:
 - Run Rich Presence & Overlay Tests: `npm run test:richpresence-overlay:js` - Tests 6 rich presence + 7 overlay functions
 - Run Overlay Activation Test: `npm run test:overlay-activated:js` - Subscribes to overlay open/close events against a live Steam client; passes without events, which a plain Node process never receives
 - Run Overlay Activation Offline Test: `npm run test:overlay-activated:offline:js` - No Steam client needed: drives overlay open/close events through a fake steam_api
-- Run Workshop Tests: `npm run test:workshop:js` - Tests all 34 Workshop/UGC functions
+- Run Workshop Tests: `npm run test:workshop:js` - Tests 69 of 75 Workshop/UGC functions
 - Run Input Tests: `npm run test:input-xbox:js` or `npm run test:input-ps4:js` - Tests 35+ input functions with virtual gamepad
 - Run Apps/DLC Tests: `npm run test:apps:js` - Tests all 28 apps/DLC functions
 - Run Screenshots Tests: `npm run test:screenshots:js` - Tests all 9 screenshot functions
