@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] - 2026-12-30
+
+### Fixed
+
+Found during a manual audit of every buffer/struct-parsing site in the library (prompted by noticing a similar fix in a community fork), fixed via [#100](https://github.com/ArtyProf/steamworks-ffi-node/pull/100).
+
+- **`getQueryUGCResult()` could return garbage or truncated strings for `title`/`description`/`tags`/`fileName`/`url`, and `getItemInstallInfo()` for `folder`** — the NUL-terminator search wasn't bounded to each field's own bytes, so an empty field (common for Workshop descriptions) or a field with no terminator could return adjacent memory instead of the real value.
+- **`getGlobalStatHistoryInt()`/`getGlobalStatHistoryDouble()` silently truncated results to ~1/8 of the requested days** — `cubData` is a byte count, not a day count.
+- **`downloadLeaderboardEntries()`/`downloadLeaderboardEntriesForUsers()` returned corrupted `details` arrays for any entry with `m_cDetails > 0`** — `koffi.decode(ptr, type, N)` is an array-length overload, not an index; looping it to read "element `j`" never actually did.
+- **`steam.networkingSockets.getIdentity()` always returned a garbled SteamID** — read the identity union from the wrong byte offset on every call, not just as an edge case.
+
 ## [0.13.0] - 2026-12-21
 
 ### ⚠️ BREAKING CHANGE
@@ -626,6 +637,7 @@ steam.init({ appId: 480 });
 
 | Version | Date | Major Features |
 |---------|------|----------------|
+| 0.13.1 | 2026-12-30 | Fix 5 pre-existing buffer/struct-parsing bugs found in a manual audit: NUL-boundary bugs in `getQueryUGCResult()`/`getItemInstallInfo()` (Workshop), stat-history truncation and `koffi.decode` array/index misuse corrupting leaderboard details and stat history arrays, and a wrong byte offset in `getIdentity()` always returning a garbled SteamID |
 | 0.13.0 | 2026-12-21 | Steamworks SDK 1.65 support for already-covered interfaces (`ISteamUtils`, `ISteamApps`); **BREAKING**: `isSteamRunningOnSteamDeck()` removed in favor of `isRunningOnSteamHardware()`; 37 new `ISteamUGC`/Workshop functions (query filters, item content/previews, subscription & download management) — 77 of 99 SDK functions now covered |
 | 0.12.0 | 2026-12-02 | `steam.setLogger()` for custom log sinks; `steam.overlay.onGameOverlayActivated()` for pause-on-overlay; migrated remaining push-callbacks onto the shared `SteamPushCallback` helper; `typescript` 7 + `tsx` (replacing unmaintained `ts-node`); dependency bumps (`node-gyp`, `node-addon-api`, `koffi`, `@types/node`, `electron`) |
 | 0.11.3 | 2026-09-24 | `steam.user.onMicroTxnAuthorizationResponse()` for in-overlay purchase dialogs (#84); fix hardcoded Steam interface accessor versions breaking on SDK bumps — reflection-based resolution against the loaded library instead (relates to #83); new `test-sdks/` + `npm run test:sdk-version-compat:js`/`:ts` verification tooling |
@@ -661,6 +673,7 @@ steam.init({ appId: 480 });
 | 0.2.0 | 2025-10-10 | Achievements |
 | 0.1.1 | 2025-10-01 | Initial release, Core API |
 
+[0.13.1]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.13.1
 [0.13.0]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.13.0
 [0.12.0]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.12.0
 [0.11.3]: https://github.com/ArtyProf/steamworks-ffi-node/releases/tag/v0.11.3

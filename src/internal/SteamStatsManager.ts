@@ -846,18 +846,19 @@ export class SteamStatsManager {
       
       const userStatsInterface = this.libraryLoader.SteamAPI_SteamUserStats();
       const historyOut = koffi.alloc('int64', numDays);
-      
+
+      // cubData is the buffer size in BYTES, not the element count (isteamuserstats.h)
       const elementsReturned = this.libraryLoader.SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64(
         userStatsInterface,
         statName,
         historyOut,
-        numDays
+        numDays * 8
       );
 
       if (elementsReturned > 0) {
         const history: number[] = [];
         for (let i = 0; i < elementsReturned; i++) {
-          history.push(Number(koffi.decode(historyOut, 'int64', i)));  // Convert BigInt to number
+          history.push(Number(koffi.decode(historyOut, i * 8, 'int64')));  // Convert BigInt to number
         }
         SteamLogger.debug(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
         return {
@@ -926,18 +927,19 @@ export class SteamStatsManager {
       
       const userStatsInterface = this.libraryLoader.SteamAPI_SteamUserStats();
       const historyOut = koffi.alloc('double', numDays);
-      
+
+      // cubData is the buffer size in BYTES, not the element count (isteamuserstats.h)
       const elementsReturned = this.libraryLoader.SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble(
         userStatsInterface,
         statName,
         historyOut,
-        numDays
+        numDays * 8
       );
 
       if (elementsReturned > 0) {
         const history: number[] = [];
         for (let i = 0; i < elementsReturned; i++) {
-          history.push(koffi.decode(historyOut, 'double', i));
+          history.push(koffi.decode(historyOut, i * 8, 'double'));
         }
         SteamLogger.debug(`[Steamworks] Got ${elementsReturned} days of history for "${statName}"`);
         return {

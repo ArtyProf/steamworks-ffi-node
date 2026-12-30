@@ -1050,7 +1050,8 @@ export class SteamNetworkingSocketsManager {
     
     const identityType = identityBuffer.readInt32LE(0);
     if (identityType === ESteamNetworkingIdentityType.SteamID) {
-      return identityBuffer.readBigUInt64LE(4).toString();
+      // m_eType (4 bytes) + m_cbSize (4 bytes), union starts at offset 8 (steamnetworkingtypes.h)
+      return identityBuffer.readBigUInt64LE(8).toString();
     }
     
     return null;
