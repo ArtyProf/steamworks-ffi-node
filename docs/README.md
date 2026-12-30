@@ -317,6 +317,7 @@ This design:
 - [GitHub Repository](https://github.com/ArtyProf/steamworks-ffi-node)
 - [NPM Package](https://www.npmjs.com/package/steamworks-ffi-node)
 - [Report Issues](https://github.com/ArtyProf/steamworks-ffi-node/issues)
+- [Projects Using This Library](https://github.com/ArtyProf/steamworks-ffi-node/blob/main/docs/PROJECTS_USING_THIS_LIBRARY.md)
 
 ---
 
