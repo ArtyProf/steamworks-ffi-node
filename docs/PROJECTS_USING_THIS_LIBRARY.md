@@ -2,6 +2,7 @@
 
 Here are some projects and applications built with `steamworks-ffi-node`:
 
+- [Archmage Idle](#archmage-idle)
 - [Astroflux](#astroflux)
 - [Beaming](#beaming)
 - [Bulletail](#bulletail)
@@ -11,6 +12,19 @@ Here are some projects and applications built with `steamworks-ffi-node`:
 - [Idle Looter](#idle-looter)
 - [Maldhalla](#maldhalla)
 - [Realms of Conflict](#realms-of-conflict)
+
+### Archmage Idle
+**[Steam Store Page](https://store.steampowered.com/app/4557350/)**
+
+<p align="center">
+  <a href="https://store.steampowered.com/app/4557350/">
+    <img src="../assets/4557350.jpg" alt="Archmage Idle" width="600">
+  </a>
+</p>
+
+An idle/incremental RPG where you're an Archmage of a wizard guild. Your skills bolster the frontlines and the supply lines. Every skill multiplies the others, and it all keeps running while you're away.
+
+---
 
 ### Astroflux
 **[Steam Store Page](https://store.steampowered.com/app/489560/)**
