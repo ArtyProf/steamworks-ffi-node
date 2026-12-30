@@ -682,7 +682,7 @@ export class SteamWorkshopManager {
 
       // Read folder path (null-terminated string)
       const folderEnd = folderBuffer.indexOf(0);
-      const folder = folderBuffer.toString('utf8', 0, folderEnd > 0 ? folderEnd : 4096);
+      const folder = folderBuffer.toString('utf8', 0, folderEnd === -1 ? 4096 : folderEnd);
 
       return {
         sizeOnDisk: sizeBuffer.readBigUInt64LE(0),
@@ -1609,6 +1609,16 @@ export class SteamWorkshopManager {
       //
       // For now, return safe defaults for unpopulated fields.
 
+      // Reads a fixed-width char[] field as a NUL-terminated string, scoped to that
+      // field's own bytes only — avoids reading past the field when it has no NUL
+      // (would otherwise bleed into the next field) and correctly returns "" when
+      // the field is empty (first byte is NUL).
+      const readString = (fieldOffset: number, length: number): string => {
+        const field = detailsBuffer.subarray(fieldOffset, fieldOffset + length);
+        const end = field.indexOf(0);
+        return field.toString('utf8', 0, end === -1 ? field.length : end);
+      };
+
       // Manually parse the struct with proper 8-byte alignment (#pragma pack(8))
       let offset = 0;
       
@@ -1633,14 +1643,12 @@ export class SteamWorkshopManager {
       offset += 4; // Now at 24
       
       // char[129] m_rgchTitle (129 bytes, offset 24, char has 1-byte alignment, no padding before)
-      const titleEnd = detailsBuffer.indexOf(0, offset);
-      const title = detailsBuffer.toString('utf8', offset, titleEnd > offset ? titleEnd : offset + 129);
+      const title = readString(offset, 129);
       offset += 129; // Now at 153
       
       // NO PADDING - char arrays don't cause alignment padding with #pragma pack(8)
       // char[8000] m_rgchDescription (8000 bytes, offset 153)
-      const descEnd = detailsBuffer.indexOf(0, offset);
-      const description = detailsBuffer.toString('utf8', offset, descEnd > offset ? descEnd : offset + 8000);
+      const description = readString(offset, 8000);
       offset += 8000; // Now at 8153
       
       // PLATFORM-SPECIFIC ALIGNMENT:
@@ -1687,8 +1695,7 @@ export class SteamWorkshopManager {
       
       // Padding to align next field (char array doesn't need padding with pack(8))
       // char[1025] m_rgchTags (1025 bytes, offset 8183)
-      const tagsEnd = detailsBuffer.indexOf(0, offset);
-      const tagsString = detailsBuffer.toString('utf8', offset, tagsEnd > offset ? tagsEnd : offset + 1025);
+      const tagsString = readString(offset, 1025);
       offset += 1025; // Mac/Linux: Now at 9208, Windows: Now at 9212
       
       // PLATFORM-SPECIFIC ALIGNMENT before uint64:
@@ -1707,8 +1714,7 @@ export class SteamWorkshopManager {
       offset += 8; // Now at 9224
       
       // char[260] m_pchFileName (260 bytes, offset 9224)
-      const fileNameEnd = detailsBuffer.indexOf(0, offset);
-      const fileName = detailsBuffer.toString('utf8', offset, fileNameEnd > offset ? fileNameEnd : offset + 260);
+      const fileName = readString(offset, 260);
       offset += 260; // Now at 9484
       
       // Padding before int32 (9484 is 4-byte aligned, good for int32)
@@ -1721,8 +1727,7 @@ export class SteamWorkshopManager {
       offset += 4; // Now at 9492
       
       // char[256] m_rgchURL (256 bytes, offset 9492)
-      const urlEnd = detailsBuffer.indexOf(0, offset);
-      const urlFromStruct = detailsBuffer.toString('utf8', offset, urlEnd > offset ? urlEnd : offset + 256);
+      const urlFromStruct = readString(offset, 256);
       offset += 256; // Now at 9748
       
       // uint32 m_unVotesUp (4 bytes, offset 9748)

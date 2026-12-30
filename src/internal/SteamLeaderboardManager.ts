@@ -670,7 +670,7 @@ export class SteamLeaderboardManager {
           
           // Read details if any
           for (let j = 0; j < entry.m_cDetails && j < 64; j++) {
-            details.push(koffi.decode(detailsArray, 'int32', j));
+            details.push(koffi.decode(detailsArray, j * 4, 'int32'));
           }
 
           entries.push({
@@ -807,7 +807,7 @@ export class SteamLeaderboardManager {
           
           // Read details if any
           for (let j = 0; j < entry.m_cDetails && j < 64; j++) {
-            details.push(koffi.decode(detailsArray, 'int32', j));
+            details.push(koffi.decode(detailsArray, j * 4, 'int32'));
           }
 
           entries.push({
