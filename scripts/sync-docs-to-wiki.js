@@ -41,6 +41,7 @@ const PAGE_MAP = {
   'WORKSHOP_MANAGER.md': 'Workshop-Manager.md',
   'STEAMWORKS_SDK_SETUP.md': 'SDK-Setup.md',
   'STEAM_OVERLAY_INTEGRATION.md': 'Overlay-Integration.md',
+  'PROJECTS_USING_THIS_LIBRARY.md': 'Projects-Using-This-Library.md',
   'README.md': 'Home.md',
 };
 
