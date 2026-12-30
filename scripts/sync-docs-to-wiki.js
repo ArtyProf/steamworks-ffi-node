@@ -78,6 +78,12 @@ function rewriteLinks(content) {
   return out;
 }
 
+// The wiki is a separate repo with no assets/ folder, so relative image paths
+// like ../assets/X.jpg (resolved from docs/ on GitHub) would be broken there.
+function rewriteAssetPaths(content) {
+  return content.replace(/\.\.\/assets\//g, `https://raw.githubusercontent.com/${REPO_SLUG}/main/assets/`);
+}
+
 function main() {
   const wikiDir = process.argv[2];
   if (!wikiDir) {
@@ -100,7 +106,7 @@ function main() {
     }
 
     const raw = fs.readFileSync(srcPath, 'utf8');
-    const rewritten = BANNER(docName) + rewriteLinks(raw);
+    const rewritten = BANNER(docName) + rewriteAssetPaths(rewriteLinks(raw));
 
     const destPath = path.join(wikiDir, wikiName);
     const existing = fs.existsSync(destPath) ? fs.readFileSync(destPath, 'utf8') : null;
