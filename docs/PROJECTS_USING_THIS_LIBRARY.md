@@ -2,6 +2,29 @@
 
 Here are some projects and applications built with `steamworks-ffi-node`:
 
+- [Astroflux](#astroflux)
+- [Beaming](#beaming)
+- [Bulletail](#bulletail)
+- [DekaDuck](#dekaduck)
+- [Falling Face Fragments](#falling-face-fragments)
+- [Hanafuda Solitaire](#hanafuda-solitaire)
+- [Idle Looter](#idle-looter)
+- [Maldhalla](#maldhalla)
+- [Realms of Conflict](#realms-of-conflict)
+
+### Astroflux
+**[Steam Store Page](https://store.steampowered.com/app/489560/)**
+
+<p align="center">
+  <a href="https://store.steampowered.com/app/489560/">
+    <img src="../assets/489560.jpg" alt="Astroflux" width="600">
+  </a>
+</p>
+
+Astroflux is a retro styled, action packed MMO space shooter.
+
+---
+
 ### Beaming
 **[Steam Store Page](https://store.steampowered.com/app/4172230/)** | **[Source Code](https://github.com/kflorence/beaming)**
 
