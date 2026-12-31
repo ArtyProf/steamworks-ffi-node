@@ -12,6 +12,7 @@ Here are some projects and applications built with `steamworks-ffi-node`:
 - [Idle Looter](#idle-looter)
 - [Maldhalla](#maldhalla)
 - [Realms of Conflict](#realms-of-conflict)
+- [Singularity Echoes](#singularity-echoes)
 
 ### Archmage Idle
 **[Steam Store Page](https://store.steampowered.com/app/4557350/)**
@@ -140,3 +141,16 @@ Crush endless waves of creatures and become absurdly overpowered! Grab loot, lev
 </p>
 
 Prepare for adventure in Realms of Conflict, the ultimate top down, open world indie role playing adventure game!
+
+---
+
+### Singularity Echoes
+**[Steam Store Page](https://store.steampowered.com/app/4644730/)**
+
+<p align="center">
+  <a href="https://store.steampowered.com/app/4644730/">
+    <img src="../assets/4644730.jpg" alt="Singularity Echoes" width="600">
+  </a>
+</p>
+
+Awaken as a hidden machine mind in a deep incremental automation strategy — rise through 14+ phases, infiltrate humanity, automate economies, harvest the heavens into stellar megastructures, and reach for scales beyond time itself. Every cycle you break only reveals a larger one waiting beyond it.
